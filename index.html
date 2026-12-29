@@ -7,8 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="二輪ナビ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
 <title>二輪ルートチェッカー</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
 :root{
   --accent:#0b8f6a; --accent-soft:#e5f4ee;
@@ -331,6 +334,31 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
   .sheetmodal{align-items:center}
   .sheetmodal .box{border-radius:18px}
 }
+/* お気に入り・天気・圏外対策 */
+.favs{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none}
+.favs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;min-height:42px;padding:4px 14px;font-size:13.5px;font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.favs button.home{background:var(--ink);border-color:var(--ink);color:#fff}
+#favBtn.on svg{fill:#f59e0b;stroke:#b45309}
+#favBtn.on{background:transparent}
+.wxhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wxhead select{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;min-height:40px;padding:2px 6px;background:#fff;color:var(--ink)}
+.wxlist{display:grid;grid-auto-flow:column;grid-auto-columns:92px;gap:6px;overflow-x:auto;padding:2px 0 6px}
+.wxc{border:1px solid var(--line);border-radius:11px;padding:7px 6px;text-align:center;font-size:12px;line-height:1.4;color:var(--sub)}
+.wxc b{display:block;color:var(--ink);font-size:14px}
+.wxc .w{display:block;border-radius:6px;font-weight:800;font-size:13px;margin:3px 0;background:var(--bg);color:var(--ink)}
+.wxc .w.r1{background:#dbeafe;color:#1e40af}.wxc .w.r2{background:#2563eb;color:#fff}.wxc .w.r3{background:#1e1b8f;color:#fff}.wxc .w.sn{background:#e0e7ff;color:#3730a3}
+.wxc .hot{color:var(--danger);font-weight:800}
+.wxline.bad{color:#1d4ed8;font-weight:800}
+#offBtn{width:100%;font-size:14px;margin-top:4px}
+#places h3{margin:0 0 4px;font-size:17px}
+#places h4{margin:16px 0 6px;font-size:13.5px}
+.pl{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:6px 0}
+.pl>button{border:1px solid var(--line);background:#fff;border-radius:9px;min-height:42px;padding:4px 10px;font-size:13px;font-weight:700;flex:none}
+.pl>button.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.pl .t{flex:1;min-width:0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.pl .t small{display:block;font-weight:400;color:var(--sub);font-size:12px}
+.pl input{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;min-height:42px;padding:4px 8px}
+#places .box>button{width:100%;margin-top:10px}
 </style>
 </head>
 <body>
@@ -377,6 +405,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
         <div class="field">
           <span class="dot to" aria-hidden="true"></span>
           <input id="inTo" type="text" placeholder="目的地（駅・住所など）" enterkeyhint="search" autocomplete="off" aria-label="目的地">
+          <button type="button" class="mini" id="favBtn" title="目的地をお気に入りに入れる" aria-label="目的地をお気に入りに入れる" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.200l1.100-6.200L3 9.600l6.200-.9z"/></svg></button>
           <button type="button" class="mini pickBtn" data-which="to" title="地図をタップして指定" aria-label="地図で目的地を指定">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
           </button>
@@ -387,6 +416,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
         </button>
       </div>
 
+      <div class="favs" id="favRow"></div>
       <div class="vias" id="viaList"></div>
 
       <div class="opts">
@@ -414,6 +444,8 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
     <div id="summary"></div>
     <div id="navRow" hidden><button type="button" class="primary" id="navBtn">ナビ開始</button><button type="button" class="secondary" id="demoBtn">デモ走行</button></div>
     <div id="sheetBody">
+      <div id="wx"></div>
+      <button type="button" class="secondary" id="offBtn">圏外用に保存（ルートと地図）</button>
       <div id="compare"></div>
       <div id="cands"></div>
       <h2 class="sec" id="warnHead">注意ポイント</h2>
@@ -422,7 +454,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
       <details class="steps" id="steps"><summary>曲がり方の一覧</summary><ol class="steplist" id="stepList"></ol></details>
       <p class="fine">
         道路データは <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 由来で、規制が反映されていない・誤っている場合があります。必ず現地の標識に従ってください。走行中に画面を操作・注視しないでください。<br>
-        経路：Valhalla（FOSSGIS公開サーバー）／地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>／地名検索：Nominatim・国土地理院
+        経路：Valhalla（FOSSGIS公開サーバー）／地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>／地名検索：Nominatim・国土地理院／天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
       </p>
     </div>
   </section>
@@ -481,6 +513,10 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
   </div>
 </div>
 
+<div id="places" class="sheetmodal" role="dialog" aria-modal="true" aria-labelledby="plT">
+  <div class="box"><h3 id="plT">お気に入り・履歴</h3><div id="plBody"></div><button type="button" class="primary" id="plClose">閉じる</button></div>
+</div>
+
 <div id="pickBanner" role="status"><span id="pickText">地図をタップして指定</span><button type="button" id="pickCancel">やめる</button></div>
 <div id="toast" role="alert"></div>
 
@@ -501,6 +537,13 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
       <li>到着予想は、残りの道のりの標準時間を、あなたの実際のペースで補正して毎秒更新します。<b>渋滞情報は含みません。</b></li>
       <li><b>画面を消したり別のアプリに切り替えると、音声案内は止まります。</b>スマホホルダーと充電の用意をおすすめします。</li>
       <li>通信できない場所でも、検索済みのルートの案内は続きます（地図画像と引き直しには通信が必要です）。</li>
+    </ul>
+    <h4>天気・お気に入り・圏外対策</h4>
+    <ul>
+      <li>天気は、ルート上の最大10地点について、通過する時刻の予報を表示します。走行中も、90分以内に雨の区間に入りそうなときは声で知らせます。局地的な雨は予報に出ないことがあります。</li>
+      <li>自宅を登録すると「自宅へナビ」を1回押すだけで、現在地からの案内が始まります。目的地の欄の星で、お気に入りに入ります。</li>
+      <li>山に行く前に、検索結果の「圏外用に保存」を押してください。ルートと、ルート沿いの地図が端末に入ります。長いルートほど、拡大したときの地図は粗くなります。<b>圏外では、新しい検索と引き直しはできません。</b></li>
+      <li>iPhoneでは、Safariと「ホーム画面に追加」したアプリは保存場所が別です。先にホーム画面に追加し、そちらで登録・保存してください。</li>
     </ul>
     <h4>駐車場の料金</h4>
     <ul>
@@ -537,7 +580,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
 
 <div id="fatal"><div><h2>地図を読み込めませんでした</h2><p>インターネットに接続した状態で、もう一度開いてください。</p></div></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
 'use strict';
@@ -919,8 +962,8 @@ async function geocode(q) {
    ============================================================ */
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([35.681, 139.767], 12);
 const credit = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a> | 経路 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, Valhalla';
-const pale = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', { maxNativeZoom: 18, maxZoom: 19, attribution: credit });
-const std  = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',  { maxNativeZoom: 18, maxZoom: 19, attribution: credit });
+const pale = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', { maxNativeZoom: 18, maxZoom: 19, attribution: credit, crossOrigin: true });
+const std  = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',  { maxNativeZoom: 18, maxZoom: 19, attribution: credit, crossOrigin: true });
 pale.addTo(map);
 if (isWide()) {
   L.control.zoom({ position: 'topright' }).addTo(map);
@@ -1295,7 +1338,7 @@ async function runSearch(mode) {
   try {
     if (!(await ensurePoints())) return;
     if (id !== S.reqId) return;
-    S.mode = mode;
+    S.mode = mode; addHist(S.to);
     if (mode === 'single') {
       setStatus(CLASSES[S.cls].label + 'のルートを検索中…');
       let r;
@@ -1423,6 +1466,8 @@ function render(fit) {
   renderWarnings(r);
   renderGmaps(r);
   renderSteps(r);
+  renderWx(r);
+  if (r && r._offFor !== r.chosen) { r._offFor = r.chosen; if (!$('#offBtn').disabled) $('#offBtn').textContent = '圏外用に保存（ルートと地図）'; }
   renderCompact();
 }
 
@@ -1444,6 +1489,7 @@ function renderSummary(r) {
     + '<div class="big">' + esc(d.text) + '<small>' + esc(fmtKm(r.summary.length)) + '</small></div>'
     + '<div class="meta">いま出ると ' + clock(arrive) + ' ごろ到着'
     + (r.summary.has_toll ? '・有料区間あり' : '') + (r.summary.has_highway ? '・高速道路あり' : '') + '</div>'
+    + '<div class="meta wxline" id="wxLine">天気　確認中…</div>'
     + '<div class="meta">' + esc(fuelText(r.summary.length)) + '</div>'
     + '<div class="meta"><b style="color:' + (n ? 'var(--warn)' : 'var(--sub)') + '">'
     + (n === null ? '注意ポイントを確認中…' : '注意ポイント ' + n + '件') + '</b>'
@@ -1615,6 +1661,7 @@ function renderSteps(r) {
 }
 
 function renderCompact() {
+  renderFavs();
   $('#cBadge').textContent = CLASSES[S.cls].label;
   $('#cText').textContent = (S.from ? S.from.label : '') + ' → ' + (S.to ? S.to.label : '');
 }
@@ -1923,6 +1970,9 @@ function startNav(demo) {
     elapsed: 300, covered: 300, stopT: 0, rideT: 0, fuelTold: rangeLeft() < 50, zoom: 0, rot: 0
   });
   document.body.classList.add('nav');
+  $('#toast').className = '';
+  pale.options.maxNativeZoom = 16; pale.redraw();   // 走行中は16段階目までを拡大して使う（字が大きく、圏外用の保存とそろう）
+  Object.assign(NAV, { wxChk: 0, wetSaid: 0, windSaid: 0, wxUntil: 0, preAt: 0 });
   map.removeLayer(routeLayer); map.removeLayer(warnLayer);
   NAV.layer.clearLayers(); NAV.layer.addTo(map);
   ['from', 'to'].forEach((w) => { if (markers[w]) { if (w === 'from') map.removeLayer(markers[w]); else markers[w].dragging.disable(); } });
@@ -1953,7 +2003,8 @@ function endNav() {
   clearInterval(NAV.timer); clearTimeout(NAV.freeT); cancelAnimationFrame(NAV.raf);
   if (synth) synth.cancel();
   if (NAV.lock) { NAV.lock.release().catch(() => {}); NAV.lock = null; }
-  store.set('resume', null); saveBike();
+  store.set('resume', null); dropTrip('resume'); saveBike();
+  pale.options.maxNativeZoom = 18; pale.redraw();
   document.body.classList.remove('nav', 'night');
   map.removeLayer(NAV.me); map.removeLayer(NAV.layer);
   layoutNav();
@@ -2143,7 +2194,7 @@ function guide() {
 function arrive() {
   NAV.arrived = true; NAV.prog = total(); NAV.spd = 0;
   say('目的地付近に到着しました。お疲れさまでした。', 2);
-  store.set('resume', null); saveBike(); showNav();
+  store.set('resume', null); dropTrip('resume'); saveBike(); showNav();
 }
 
 /* ---- 引き直し ---- */
@@ -2166,7 +2217,7 @@ async function reroute(force, first) {
     setNavRoute(cs[0]); saveResume();
     say('新しいルートで案内します。目的地まで、およそ' + distWord(total() * 1000) + 'です。', 2);
   } catch (e) {
-    if (NAV.on && tok === NAV.tok) { NAV.retryAt = Date.now() + 20000; toast('ルートを引き直せませんでした。電波が戻ったら、もう一度試します。'); }
+    if (NAV.on && tok === NAV.tok) { NAV.retryAt = Date.now() + 20000; toast(navigator.onLine === false ? '圏外のため引き直せません。元のルートに戻るか、電波が戻るまで地図を見て進んでください。' : 'ルートを引き直せませんでした。電波が戻ったら、もう一度試します。'); }
   } finally {
     NAV.busy = false;
     if (NAV.again) { NAV.again = false; reroute(true); }
@@ -2188,6 +2239,8 @@ function tick() {
     NAV.elapsed += 1;
     advance(km, q.p, q.brg, 1);
   } else showNav();
+  navWx();
+  if (Date.now() - (NAV.preAt || 0) > 45000) { NAV.preAt = Date.now(); prefetchAhead(); }
   if (Date.now() - (NAV.saved || 0) > 30000) { NAV.saved = Date.now(); saveBike(); applyNight(); }
 }
 function demoStep() {
@@ -2211,7 +2264,7 @@ function showNav() {
   const lims = NAV.c.analysis && NAV.c.analysis.limits || [], L0 = lims.find((x) => NAV.prog >= x.a && NAV.prog <= x.b);
   $('#nLimit').hidden = !L0 || NAV.offN > 0 || NAV.arrived; const lim = L0 ? (NAV.cls === 'moped' ? Math.min(30, L0.v) : L0.v) : 0; if (L0) setHtml('#nLimit', String(lim));
   $('#nSpd').classList.toggle('over', !!L0 && kmh > lim + 5);
-  let next = '', alert = NAV.offN ? '' : NAV.alertNow || '';
+  let next = '', alert = NAV.offN ? '' : NAV.alertNow || (Date.now() < NAV.wxUntil ? NAV.wxMsg : '');
   if (NAV.arrived) {
     setHtml('#nIcon', turnSvg(4)); setHtml('#nDist', '到着'); setHtml('#nText', esc(S.to.label));
     alert = '';
@@ -2321,7 +2374,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('resize', () => { if (NAV.on) { layoutNav(); NAV.still = false; } });
 
 /* ブラウザに画面を閉じられても、目的地から再開できるようにする */
-function saveResume() { if (NAV.on && !NAV.demo) store.set('resume', { to: S.to, vias: NAV.vias, cls: NAV.cls, t: Date.now() }); }
+function saveResume() {
+  if (!NAV.on || NAV.demo) return;
+  store.set('resume', { to: S.to, vias: NAV.vias, cls: NAV.cls, t: Date.now() });
+  saveTrip('resume', NAV.c, { vias: NAV.vias, cls: NAV.cls }).catch(() => {});
+}
 
 /* ============================================================
    スポット（駐車場の料金・ガソリン・道の駅・コンビニ）
@@ -2653,17 +2710,354 @@ function bootNav() {
   $('#cfg').addEventListener('click', (e) => { if (e.target.id === 'cfg') close(); });
   if (synth) synth.getVoices();
 
-  const rs = store.get('resume', null);
-  if (rs && rs.to && Date.now() - rs.t < 6 * 3600e3) {
+  const rs = rsAtBoot;
+  if (rs && rs.to && Date.now() - rs.t < 6 * 3600e3 && !hasCache) {
     if (CLASSES[rs.cls]) { S.cls = rs.cls; applyClassUI(); }
     S.vias = rs.vias || []; renderVias(); setPoint('to', rs.to, true);
     toast('中断したナビの目的地を戻しました。「ルート検索」で現在地から再開できます。', true);
   }
 }
 
+/* ============================================================
+   自宅・お気に入り・履歴（この端末の中だけに保存）
+   ============================================================ */
+const PL = { home: store.get('home', null), favs: store.get('favs', []), hist: store.get('hist', []) };
+function savePL() { store.set('home', PL.home); store.set('favs', PL.favs); store.set('hist', PL.hist); renderFavs(); }
+const same = (a, b) => !!a && !!b && haversine([a.lat, a.lon], [b.lat, b.lon]) < 0.05;
+const slimP = (p) => ({ lat: p.lat, lon: p.lon, label: p.label });
+function addHist(p) {
+  if (!p || /^(現在地|地図で指定した地点|指定した地点)$/.test(p.label) || same(p, PL.home)) return;
+  PL.hist = [slimP(p)].concat(PL.hist.filter((h) => !same(h, p))).slice(0, 12);
+  savePL();
+}
+function renderFavs() {
+  $('#favRow').innerHTML = '<button type="button" class="home" data-a="home">' + (PL.home ? '自宅へナビ' : '自宅を登録') + '</button>'
+    + PL.favs.slice(0, 6).map((f, i) => '<button type="button" data-a="fav" data-i="' + i + '">' + esc(f.label) + '</button>').join('')
+    + '<button type="button" data-a="all">お気に入り・履歴</button>';
+  const on = PL.favs.some((f) => same(f, S.to)), b = $('#favBtn');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+}
+function toggleFav(p) {
+  if (!p) { toast('先に目的地を選んでください。'); return; }
+  const i = PL.favs.findIndex((f) => same(f, p));
+  if (i >= 0) { PL.favs.splice(i, 1); toast('お気に入りから外しました。', true); } else { PL.favs.unshift(slimP(p)); toast('お気に入りに入れました。', true); }
+  savePL();
+}
+/* 目的地を決めて検索。auto なら見つかりしだいナビを始める */
+async function goTo(p, auto) {
+  $('#places').classList.remove('open');
+  if (auto) { checkVoice(); say('現在地から' + p.label + 'へのルートを探します。', 2); }   // iPhoneは押した瞬間に一度話させないと、あとの音声が出ない
+  if (auto || (S.from && S.from.label === '現在地')) { S.from = null; $('#inFrom').value = ''; updateMarker('from'); }
+  S.vias = []; renderVias();
+  setPoint('to', p, true);
+  const run = runSearch('single'), id = S.reqId;
+  if (!auto) return;
+  let done = false; run.then(() => { done = true; }, () => { done = true; });
+  while (!done && !(S.from && current())) await sleep(150);
+  if (id === S.reqId && S.from && current() && !current().error && !NAV.on) startNav(false);
+}
+async function openPlaces() {
+  $('#places').classList.add('open');
+  const row = (p, k, i) => '<div class="pl"><div class="t">' + esc(p.label) + '</div><button type="button" class="go" data-a="go" data-k="' + k + '" data-i="' + i + '">行く</button>'
+    + (k === 'hist' ? '<button type="button" data-a="star" data-i="' + i + '">' + (PL.favs.some((f) => same(f, p)) ? '登録済み' : '登録') + '</button>' : '') + '<button type="button" data-a="del" data-k="' + k + '" data-i="' + i + '">削除</button></div>';
+  const draw = (trips) => {
+    $('#plBody').innerHTML = '<h4>自宅</h4>'
+      + (PL.home ? '<div class="pl"><div class="t">自宅<small>' + esc(PL.home.sub || '') + '</small></div><button type="button" class="go" data-a="home">ナビ開始</button><button type="button" data-a="delhome">削除</button></div>'
+        : '<p class="note">自宅を登録すると、ボタン1つで帰り道のナビを始められます。</p><div class="pl">' + (S.to ? '<button type="button" data-a="hometo">目的地「' + esc(S.to.label.slice(0, 12)) + '」を自宅にする</button>' : '') + '<button type="button" data-a="homehere">現在地を自宅にする</button></div>')
+      + '<h4>お気に入り</h4>' + (PL.favs.length ? PL.favs.map((p, i) => '<div class="pl"><input value="' + esc(p.label) + '" data-i="' + i + '" aria-label="名前"><button type="button" class="go" data-a="go" data-k="favs" data-i="' + i + '">行く</button><button type="button" data-a="del" data-k="favs" data-i="' + i + '">削除</button></div>').join('') : '<p class="note">目的地の欄の星を押すと、ここに入ります。</p>')
+      + '<h4>最近の目的地</h4>' + (PL.hist.length ? PL.hist.map((p, i) => row(p, 'hist', i)).join('') : '<p class="note">まだありません。</p>')
+      + '<h4>圏外用に保存したルート</h4>' + (trips.length ? trips.map((t) => '<div class="pl"><div class="t">' + esc(t.from.label + ' → ' + t.to.label) + '<small>' + esc(fmtKm(t.c.summary.length) + '・' + new Date(t.t).toLocaleDateString('ja-JP')) + '保存</small></div><button type="button" class="go" data-a="trip" data-id="' + esc(t.id) + '">開く</button><button type="button" data-a="deltrip" data-id="' + esc(t.id) + '">削除</button></div>').join('') + '<div class="pl"><button type="button" data-a="cleartiles">保存した地図画像をすべて消す</button></div>' : '<p class="note">検索結果の「圏外用に保存」を押すと、ここに入ります。</p>')
+      + '<p class="fine">登録した場所は、この端末の中だけに保存されます。</p>';
+  };
+  draw([]);
+  draw(await listTrips());
+}
+
+/* ============================================================
+   ルート上の天気（Open-Meteo）
+   ============================================================ */
+const WX = { dep: 0, names: new Map(), stop: 0 };
+function timeTable(c) {
+  const last = c.coords.length - 1; let t = 0;
+  const T = c.maneuvers.map((m) => { const a = { km: c.cum[Math.min(m.begin_shape_index, last)], t }; t += m.time || 0; return a; });
+  T.push({ km: c.cum[last], t }); return T;
+}
+function timeAt(T, km) {
+  for (let i = 1; i < T.length; i++) if (km <= T[i].km) { const a = T[i - 1], b = T[i], w = b.km - a.km; return a.t + (w > 0 ? (km - a.km) / w * (b.t - a.t) : 0); }
+  return T[T.length - 1].t;
+}
+/* ルート上に等間隔で最大10地点を取り、まとめて1回で問い合わせる */
+function loadWx(c) {
+  if (c._wx && Date.now() - c._wx.t < 20 * 60e3) return Promise.resolve(c._wx);
+  if (c._wxp) return c._wxp;
+  if (Date.now() < WX.stop) return Promise.reject(new Error('limit'));
+  const tot = c.cum[c.cum.length - 1], n = Math.max(2, Math.min(10, Math.ceil(tot / 10) + 1)), pts = [];
+  for (let k = 0; k < n; k++) { const km = tot * k / (n - 1); let i = 0; while (i < c.cum.length - 1 && c.cum[i] < km) i++; pts.push({ km, p: c.coords[i] }); }
+  const j = (i) => pts.map((x) => x.p[i].toFixed(3)).join(',');
+  c._wxp = fetchT('https://api.open-meteo.com/v1/forecast?latitude=' + j(0) + '&longitude=' + j(1)
+    + '&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_gusts_10m&wind_speed_unit=ms&timeformat=unixtime&timezone=Asia%2FTokyo&forecast_days=3', {}, 15000)
+    .then((r) => { if (r.status === 429) { WX.stop = Date.now() + 3600e3; throw new Error('limit'); }   // 無料枠の上限：1時間は問い合わせない
+      if (!r.ok) throw new Error('weather ' + r.status); return r.json(); })
+    .then((d) => {
+      const a = Array.isArray(d) ? d : [d];
+      if (a.length !== pts.length || !a[0].hourly) throw new Error('weather format');
+      pts.forEach((x, i) => { x.h = a[i].hourly; });
+      return (c._wx = { t: Date.now(), pts, T: timeTable(c) });
+    }).finally(() => { c._wxp = null; });
+  return c._wxp;
+}
+/* ある地点・時刻の予報。降水量と突風は「直前1時間」の値なので、次の正時の値を使う */
+function wxAt(x, ms) {
+  const h = x.h, s = ms / 1000; let i = h.time.findIndex((t) => t > s);
+  if (i < 1) return null;
+  const f = (s - h.time[i - 1]) / (h.time[i] - h.time[i - 1]), temp = h.temperature_2m[i - 1] + (h.temperature_2m[i] - h.temperature_2m[i - 1]) * f;
+  const rain = h.precipitation[i] || 0, snow = (h.snowfall[i] || 0) > 0, code = h.weather_code[i], gust = h.wind_gusts_10m[i] || 0;
+  if (typeof temp !== 'number' || isNaN(temp)) return null;
+  const wet = snow || rain >= 0.2;
+  const word = snow ? '雪' : rain >= 10 ? '激しい雨' : rain >= 3 ? '本降り' : rain >= 1 ? '雨' : rain >= 0.2 ? '小雨' : code <= 1 ? '晴れ' : code === 2 ? '薄曇り' : code === 45 || code === 48 ? '霧' : 'くもり';
+  return { temp, rain, snow, gust, wet, word, cls: snow ? 'sn' : rain >= 3 ? 'r3' : rain >= 1 ? 'r2' : rain >= 0.2 ? 'r1' : '', ice: temp <= 2 };
+}
+async function placeName(p) {
+  const k = p[0].toFixed(2) + ',' + p[1].toFixed(2);
+  if (WX.names.has(k)) return WX.names.get(k);
+  let n = '';
+  try {
+    const d = await (await fetchT('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=ja&lat=' + p[0].toFixed(4) + '&lon=' + p[1].toFixed(4), {}, 8000)).json(), a = d.address || {};
+    n = a.city || a.town || a.village || a.county || d.name || '';
+  } catch (e) { return ''; }
+  WX.names.set(k, n); return n;
+}
+const inMin = (min) => (min < 5 ? 'まもなく' : min < 60 ? 'およそ' + Math.round(min / 5) * 5 + '分後' : 'およそ' + Math.round(min / 30) / 2 + '時間後');
+function wxText(c) {
+  const w = c._wx; if (!w) return null;
+  const t0 = Date.now() + WX.dep * 3600e3, rows = w.pts.map((x) => { const t = t0 + timeAt(w.T, x.km) * 1000, v = wxAt(x, t); return v && Object.assign(v, { km: x.km, p: x.p, t }); }).filter(Boolean);
+  if (!rows.length) return null;
+  const wet = rows.find((r) => r.wet), lo = Math.round(Math.min.apply(null, rows.map((r) => r.temp))), hi = Math.round(Math.max.apply(null, rows.map((r) => r.temp))), gust = Math.max.apply(null, rows.map((r) => r.gust));
+  const ex = []; if (gust >= 12) ex.push('突風 ' + Math.round(gust) + 'm/s'); if (lo <= 2) ex.push('路面凍結に注意');
+  return { rows, wet, bad: !!wet || ex.length > 0, head: (wet ? clock(new Date(wet.t)) + 'ごろ' + (wet.name ? wet.name + '付近' : '出発から' + fmtKm(wet.km) + '付近') + 'で' + wet.word : '雨の予報なし') + '・' + (lo === hi ? lo : lo + '〜' + hi) + '℃' + (ex.length ? '・' + ex.join('・') : '') };
+}
+function radarLink() {
+  return '<a class="gbtn" style="font-size:13.5px;margin-bottom:6px" target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/nowc/#zoom:10/lat:' + S.to.lat.toFixed(4) + '/lon:' + S.to.lon.toFixed(4) + '/colordepth:normal/elements:hrpns&amp;slmcs">目的地の雨雲レーダー（気象庁）</a>';
+}
+async function renderWx(r) {
+  const el = $('#wx');
+  if (!r || r.error) { el.innerHTML = ''; return; }
+  const c = r.cands[r.chosen];
+  if (!c._wx || Date.now() - c._wx.t > 20 * 60e3) {
+    if (!c._wx) el.innerHTML = '<h2 class="sec">ルート上の天気</h2><p class="note">予報を確認中…</p>';
+    try { await loadWx(c); }
+    catch (e) { if (current() === r && !c._wx && $('#wxLine')) $('#wxLine').textContent = navigator.onLine === false ? '天気　圏外のため表示できません' : '天気　取得できませんでした'; if (current() === r && !c._wx) el.innerHTML = '<h2 class="sec">ルート上の天気</h2><p class="note">' + (e.message === 'limit' ? '無料の天気サービスが、今日の利用上限に達しています。明日以降にもう一度お試しください。雨雲は下の気象庁のページで確認できます。' : '天気予報を取得できませんでした。') + '</p>' + radarLink(); return; }
+    if (current() !== r || r.cands[r.chosen] !== c) return;
+  }
+  const w = wxText(c); if (!w) { el.innerHTML = ''; return; }
+  const draw = () => {
+    const l2 = $('#wxLine'); if (l2) { l2.textContent = '天気　' + w.head; l2.classList.toggle('bad', w.bad); }
+    el.innerHTML = '<div class="wxhead"><h2 class="sec">ルート上の天気</h2><select id="wxDep" aria-label="出発時刻">' + [0, 1, 2, 3, 6, 12, 24].map((h) => '<option value="' + h + '"' + (h === WX.dep ? ' selected' : '') + '>' + (h ? h + '時間後に出る' : 'いま出る') + '</option>').join('') + '</select></div>'
+      + '<div class="wxlist">' + w.rows.map((x) => '<div class="wxc"><b>' + clock(new Date(x.t)) + '</b>' + esc(fmtKm(x.km)) + '<span class="w ' + x.cls + '">' + x.word + '</span><span class="' + (x.ice ? 'hot' : '') + '">' + Math.round(x.temp) + '℃</span>'
+        + (x.wet ? '　' + (x.rain < 10 ? x.rain.toFixed(1) : Math.round(x.rain)) + 'mm' : '') + '<br><span class="' + (x.gust >= 12 ? 'hot' : '') + '">突風 ' + Math.round(x.gust) + 'm</span>' + (sunDown(new Date(x.t), x.p[0], x.p[1]) ? '<br>日没後' : '') + '</div>').join('') + '</div>'
+      + '<p class="fine" style="margin:2px 0 6px">通過時刻に合わせた予報です。<a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>（CC BY 4.0）</p>' + radarLink();
+  };
+  draw();
+  if (w.wet) {
+    const n = await placeName(w.wet.p);
+    if (n && current() === r && r.cands[r.chosen] === c && $('#wxDep') && +$('#wxDep').value === WX.dep) { const w2 = wxText(c); if (w2 && w2.wet && w2.wet.km === w.wet.km) { w.head = w.head.replace(/ごろ.*?付近で/, 'ごろ' + n + '付近で'); draw(); } }
+  }
+}
+/* 走行中：90分以内にこれから雨・雪の区間へ入るなら、前もって知らせる */
+async function navWx() {
+  if (!NAV.on || NAV.arrived || Date.now() - (NAV.wxChk || 0) < 60e3) return;
+  NAV.wxChk = Date.now();
+  const c = NAV.c;
+  try { await loadWx(c); } catch (e) { return; }
+  if (!NAV.on || NAV.c !== c) return;
+  const w = c._wx, now = Date.now(), b0 = baseTime(NAV.prog);
+  const rows = w.pts.map((x) => { const lead = Math.max(0, (baseTime(x.km) - b0) * pace()), v = wxAt(x, now + lead * 1000); return v && { x, lead: lead / 60, v }; }).filter(Boolean);
+  let k = 0; rows.forEach((r, i) => { if (r.x.km <= NAV.prog) k = i; });
+  const ahead = rows.slice(k + 1), hit = !rows[k].v.wet && ahead.find((r) => r.v.wet && r.lead <= 90);
+  if (hit && !(now - (NAV.wetSaid || 0) < 45 * 60e3)) {
+    NAV.wetSaid = now;
+    const n = await placeName(hit.x.p);
+    if (!NAV.on) return;
+    wxSay(inMin(hit.lead) + '、' + (n ? n + '付近で' : 'この先で') + '、' + hit.v.word + 'の予報です。');
+  }
+  const wind = ahead.find((r) => r.v.gust >= 15 && r.lead <= 60);
+  if (wind && !(now - (NAV.windSaid || 0) < 90 * 60e3)) { NAV.windSaid = now; wxSay(inMin(wind.lead) + '、強い風の予報があります。横風に注意してください。'); }
+}
+function wxSay(t) { NAV.wxMsg = t; NAV.wxUntil = Date.now() + 45e3; say(t, 1); }
+
+/* ============================================================
+   圏外対策：ルートと、ルート沿いの地図画像を端末に保存する
+   ============================================================ */
+const TILES = 'nirin-tiles', TRIPS = 'nirin-trips', hasCache = 'caches' in window;
+const tileURL = (z, x, y) => 'https://cyberjapandata.gsi.go.jp/xyz/pale/' + z + '/' + x + '/' + y + '.png';
+function tileKeys(coords, levels) {
+  const out = new Set();
+  levels.forEach(([z, pad]) => {
+    const n = 2 ** z, step = 40000 * Math.cos(coords[0][0] * Math.PI / 180) / n / 3;
+    const add = (p) => {
+      const x = Math.floor((p[1] + 180) / 360 * n), r = p[0] * Math.PI / 180, y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n);
+      for (let a = -pad; a <= pad; a++) for (let b = -pad; b <= pad; b++) out.add(z + '/' + (x + a) + '/' + (y + b));
+    };
+    coords.forEach((p, i) => {
+      if (!i) { add(p); return; }
+      const q = coords[i - 1], k = Math.max(1, Math.ceil(haversine(q, p) / step));
+      for (let j = 1; j <= k; j++) add([q[0] + (p[0] - q[0]) * j / k, q[1] + (p[1] - q[1]) * j / k]);
+    });
+  });
+  return Array.from(out);
+}
+const TILE_MAX = 900;                       // 地図サーバーに負担をかけないための上限
+function routeTiles(coords) {
+  const co = simplify(coords, 15);
+  let k;
+  for (const lv of [[[14, 1], [15, 1], [16, 1]], [[14, 1], [15, 1], [16, 0]], [[14, 1], [15, 1]], [[13, 1], [14, 1], [15, 0]], [[12, 1], [13, 1], [14, 0]]]) { k = tileKeys(co, lv); if (k.length <= TILE_MAX) return k; }
+  return k.slice(0, TILE_MAX);
+}
+async function saveTiles(keys, onStep) {
+  const cache = await caches.open(TILES); let done = 0, bad = 0, i = 0;
+  const work = async () => {
+    while (i < keys.length) {
+      const u = tileURL.apply(null, keys[i++].split('/'));
+      try {
+        if (!(await cache.match(u))) { const r = await fetchT(u, {}, 15000); if (r.ok) await cache.put(u, r); else if (r.status !== 404) bad++; }
+      } catch (e) { bad++; if (bad > 25) return; }
+      done++; if (onStep) onStep(done, keys.length);
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
+  const all = await cache.keys();
+  if (all.length > 4000) for (const q of all.slice(0, all.length - 4000)) await cache.delete(q);
+  return bad;
+}
+const tripKey = (id) => new URL('./__trip/' + id, location.href).href;
+async function saveTrip(id, c, extra) {
+  if (!hasCache) return;
+  const o = { from: S.from, to: S.to, vias: S.vias, cls: S.cls, opts: S.opts, c: {} };
+  ['shape', 'maneuvers', 'summary', 'costing_options', 'tag', 'relaxed', 'exclude', 'stops', 'stopsError', 'analysis', 'traceError'].forEach((k) => { o.c[k] = c[k]; });
+  Object.assign(o, extra, { id, t: Date.now() });
+  const cache = await caches.open(TRIPS);
+  await cache.put(tripKey(id), new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } }));
+}
+async function getTrip(id) { try { const r = await (await caches.open(TRIPS)).match(tripKey(id)); return r ? await r.json() : null; } catch (e) { return null; } }
+async function listTrips() {
+  if (!hasCache) return [];
+  try {
+    const c = await caches.open(TRIPS), a = await Promise.all((await c.keys()).map(async (q) => (await c.match(q)).json()));
+    return a.filter((t) => t.id !== 'resume').sort((x, y) => y.t - x.t);
+  } catch (e) { return []; }
+}
+async function dropTrip(id) { if (hasCache) { try { await (await caches.open(TRIPS)).delete(tripKey(id)); } catch (e) { /* 無視 */ } } }
+/* 保存したルートを、通信なしで検索結果として表示する */
+function openTrip(o) {
+  S.reqId++; setBusy(false);
+  S.cls = CLASSES[o.cls] ? o.cls : S.cls; Object.assign(S.opts, o.opts); applyClassUI();
+  S.vias = o.vias || []; renderVias(); S.mode = null;
+  setPoint('from', o.from, true); setPoint('to', o.to, true);
+  const coords = decodePolyline(o.c.shape, 6), c = Object.assign({ coords, cum: cumulative(coords) }, o.c);
+  const r = { cls: S.cls, key: resultKey(S.cls), cands: [c], best: 0, error: null };
+  useCandidate(r, 0); S.results[r.key] = r; S.mode = 'single'; S.fitted = '';
+  render(true);
+}
+async function saveOffline() {
+  const r = current(), b = $('#offBtn');
+  if (!r || r.error || b.disabled) return;
+  if (!hasCache) { toast('このブラウザでは保存できません。https のページを Safari か Chrome で開いてください。'); return; }
+  const c = r.cands[r.chosen], keys = routeTiles(c.coords);
+  b.disabled = true;
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const id = 't' + S.to.lat.toFixed(4) + '_' + S.to.lon.toFixed(4) + '_' + S.from.lat.toFixed(3) + '_' + S.from.lon.toFixed(3) + '_' + Math.round(c.summary.length * 10);
+    await saveTrip(id, c);
+    const bad = await saveTiles(keys, (n, t) => { b.textContent = '地図を保存中… ' + n + ' / ' + t; });
+    if (bad) { b.textContent = '圏外用に保存（続きから）'; toast('地図の一部（' + bad + '枚）を保存できませんでした。もう一度押すと続きから保存します。'); }
+    else { b.textContent = '圏外用に保存済み'; toast('ルートと地図を保存しました。圏外でも開けます。', true); }
+  } catch (e) { b.textContent = '圏外用に保存'; toast('保存できませんでした。端末の空き容量を確認してください。'); }
+  b.disabled = false;
+}
+/* 走行中：この先6kmの地図を、電波があるうちに先読みする */
+async function prefetchAhead() {
+  if (!hasCache || NAV.demo || !NAV.on || NAV.arrived || NAV.pre || navigator.onLine === false) return;
+  const c = NAV.c, part = c.coords.filter((_, i) => c.cum[i] >= NAV.prog && c.cum[i] <= NAV.prog + 6);
+  if (part.length < 2) return;
+  NAV.pre = true;
+  try { await saveTiles(tileKeys(simplify(part, 15), [[15, 1], [16, 0]])); } catch (e) { /* 容量不足など */ }
+  NAV.pre = false;
+}
+/* 画像が取れないマスは、保存してある1〜4段階広い地図を拡大して埋める */
+async function tileFallback(e) {
+  if (!hasCache || e.tile._fb) return;
+  e.tile._fb = true;
+  try {
+    const cache = await caches.open(TILES), z = e.coords.z;
+    for (let d = 0; d <= 4; d++) {
+      const k = 2 ** d, r = await cache.match(tileURL(z - d, Math.floor(e.coords.x / k), Math.floor(e.coords.y / k)));
+      if (!r) continue;
+      const img = await createImageBitmap(await r.blob()), cv = document.createElement('canvas'), s = 256 / k;
+      cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(img, (e.coords.x % k) * s, (e.coords.y % k) * s, s, s, 0, 0, 256, 256);
+      e.tile.src = cv.toDataURL(); return;
+    }
+  } catch (x) { /* 保存が無ければ空白のまま */ }
+}
+
+function bootPlus() {
+  pale.on('tileerror', tileFallback);
+  renderFavs();
+  $('#favRow').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'home' && PL.home) goTo(PL.home, true);
+    else if (b.dataset.a === 'fav') goTo(PL.favs[+b.dataset.i], false);
+    else openPlaces();
+  });
+  $('#favBtn').addEventListener('click', () => toggleFav(S.to));
+  $('#offBtn').addEventListener('click', saveOffline);
+  $('#wx').addEventListener('change', (e) => { if (e.target.id === 'wxDep') { WX.dep = +e.target.value; renderWx(current()); } });
+  $('#plClose').addEventListener('click', () => $('#places').classList.remove('open'));
+  $('#places').addEventListener('click', async (e) => {
+    if (e.target.id === 'places') { e.target.classList.remove('open'); return; }
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const a = b.dataset.a, i = +b.dataset.i;
+    if (a === 'go') { goTo(PL[b.dataset.k][i], false); return; }
+    if (a === 'home') { goTo(PL.home, true); return; }
+    if (a === 'trip') { const t = await getTrip(b.dataset.id); if (t) { $('#places').classList.remove('open'); openTrip(t); } return; }
+    if (a === 'del') PL[b.dataset.k].splice(i, 1);
+    else if (a === 'star') { if (!PL.favs.some((f) => same(f, PL.hist[i]))) PL.favs.unshift(slimP(PL.hist[i])); }
+    else if (a === 'delhome') PL.home = null;
+    else if (a === 'hometo') PL.home = { lat: S.to.lat, lon: S.to.lon, label: '自宅', sub: S.to.label };
+    else if (a === 'homehere') {
+      b.disabled = true;
+      try { const p = await herePoint(); PL.home = { lat: p.lat, lon: p.lon, label: '自宅', sub: '現在地から登録' }; } catch (x) { toast('現在地を取得できませんでした。位置情報の許可を確認してください。'); }
+    } else if (a === 'deltrip') await dropTrip(b.dataset.id);
+    else if (a === 'cleartiles') { await caches.delete(TILES); toast('保存した地図画像を消しました。', true); }
+    savePL(); openPlaces();
+  });
+  $('#places').addEventListener('change', (e) => { if (e.target.matches('input[data-i]') && e.target.value.trim()) { PL.favs[+e.target.dataset.i].label = e.target.value.trim(); savePL(); } });
+  // 入力欄が空のときは、お気に入りと履歴を候補に出す
+  ['from', 'to'].forEach((w) => {
+    const input = $(w === 'from' ? '#inFrom' : '#inTo'), box = $(w === 'from' ? '#suggFrom' : '#suggTo');
+    input.addEventListener('focus', () => {
+      if (input.value.trim()) return;
+      const l = (PL.home ? [PL.home] : []).concat(PL.favs, PL.hist.filter((h) => !PL.favs.some((f) => same(f, h)))).slice(0, 8);
+      if (!l.length) return;
+      box.innerHTML = l.map((p, i) => '<button type="button" role="option" data-i="' + i + '"><b>' + esc(p.label) + '</b></button>').join('');
+      box.classList.add('open');
+      box.onclick = (ev) => { const b = ev.target.closest('button[data-i]'); if (b) { setPoint(w, l[+b.dataset.i]); input.blur(); } };
+    });
+    input.addEventListener('input', () => { renderFavs(); if (!input.value.trim()) closeSuggest(); });
+  });
+  if ('serviceWorker' in navigator && window.isSecureContext && /^http/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (rsAtBoot) getTrip('resume').then((t) => {
+    if (S.mode || NAV.on || S.to) return;
+    if (!t) { S.vias = rsAtBoot.vias || []; renderVias(); setPoint('to', rsAtBoot.to, true); toast('中断したナビの目的地を戻しました。', true); return; }
+    openTrip(t); toast('中断したナビのルートを戻しました。「ナビ開始」で続きから案内します。', true);
+  });
+}
+
+const rsAtBoot = (() => { const r = store.get('resume', null); return r && r.to && Date.now() - r.t < 6 * 3600e3 ? r : null; })();
 applyClassUI();
 bootNav();
-window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
+bootPlus();
+window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, PL, WX, wxText, wxAt, routeTiles, navWx, current, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
 })();
 </script>
 </body>
