@@ -1,0 +1,28 @@
+# 警察の一方通行データ（JARTIC・毎月月初に更新）を取り込む
+name: 一方通行データの更新
+on:
+  schedule:
+    - cron: '23 19 2,5,10 * *'     # 毎月3・6・11日の朝4時23分（日本時間）。新しい月が出ていなければ何もしない
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: update-oneway
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/build_oneway.py
+      - name: 変更があれば公開
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/oneway
+          if git diff --cached --quiet; then echo '変更なし'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '警察の一方通行データを更新'
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds"

@@ -456,7 +456,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
       <details class="steps" id="steps"><summary>曲がり方の一覧</summary><ol class="steplist" id="stepList"></ol></details>
       <p class="fine">
         道路データは <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 由来で、規制が反映されていない・誤っている場合があります。必ず現地の標識に従ってください。走行中に画面を操作・注視しないでください。<br>
-        経路：Valhalla（FOSSGIS公開サーバー）／地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>／地名検索：Nominatim・国土地理院／天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+        経路：Valhalla（FOSSGIS公開サーバー）／地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>／地名検索：Nominatim・国土地理院／一方通行：「<a href="https://www.jartic.or.jp/service/opendata/" target="_blank" rel="noopener">交通規制情報</a>」（公益財団法人日本道路交通情報センター）を加工して作成／天気：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
       </p>
     </div>
   </section>
@@ -567,8 +567,11 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
     </ul>
     <h4>一方通行・時間帯の規制</h4>
     <ul>
-      <li>地図に一方通行として登録された道は、逆向きに案内しません。歩行者用道路など、時間帯で通れなくなる道は、検索した時刻で判定して避けます。</li>
-      <li><b>地図に一方通行の登録が漏れている道は、逆向きに案内してしまうことがあります。</b>漏れやすい細い裏道は、少しの遠回りで済むなら自動で避けます。避けられない所は点線で示し、走行中も手前で声で知らせます。</li>
+      <li>地図（OpenStreetMap）の一方通行に加えて、<b>全国の警察の一方通行データ約11万件</b>と照合し、逆向きになる道を外して探し直します。歩行者用道路など、時間帯で通れなくなる道は、検索した時刻で判定して避けます。</li>
+      <li>警察のデータ（今のデータ：<span id="owMonth">確認中</span>）は毎月更新されますが、公開まで約2か月かかります。<b>最近変わった規制や、どちらにも登録のない一方通行は分かりません。</b>標識を最優先にしてください。</li>
+      <li>岩手・宮城・山形・静岡の一部では、元データの向きがあてにならない道があります。その道は両方向とも避けます。</li>
+      <li>登録のない細い裏道は、少しの遠回りで済むなら自動で避け、通る場合は点線で示します。</li>
+      <li>どうしても一方通行の逆向きになる所（目的地がその道沿いのときなど）は「逆」の印と声で知らせます。乗ったまま入らないでください。</li>
       <li>進入禁止だったときは、安全な場所に止まって「通れない」を押してください。その道を避けて引き直し、次からも通りません。登録した道は、右上の設定から消せます。</li>
     </ul>
     <h4>信号・踏切が少ない道を優先</h4>
@@ -769,7 +772,17 @@ function fetchT(url, opt, ms) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   return fetch(url, Object.assign({ signal: ac.signal }, opt)).finally(() => clearTimeout(t));
 }
+/* サーバーの一時的な失敗（混雑など）は2回まで取り直す。途中であきらめると、逆走の確認や探し直しが抜けるため */
 async function valhalla(path, body) {
+  for (let i = 0; ; i++) {
+    try { return await valhalla0(path, body); }
+    catch (e) {
+      if (i >= 2 || e.code || !e.status || (e.status >= 400 && e.status < 429)) throw e;
+      await sleep(1500 * (i + 1));
+    }
+  }
+}
+async function valhalla0(path, body) {
   const json = JSON.stringify(body);
   await waitSlot();
   let res;
@@ -1053,43 +1066,128 @@ function routeBody(cls, ex) {
     costing, costing_options: co, language: 'ja-JP', units: 'kilometers', directions_type: 'instructions'
   };
   if (ex.alternates && !vias.length) b.alternates = ex.alternates;
-  b.locations = b.locations.map(fixEnd);
   // type 3 ＝ 時刻を固定して規制を判定する方式。別ルートの候補も一緒に返ってくる
   b.date_time = { type: 3, value: jstNow() };
-  const no = fixPoints(b.locations).concat(ex.noBlocks ? [] : blocksFor(b.locations).slice(-40).map((x) => ({ lat: x.lat, lon: x.lon })))
+  const no = (ex.noBlocks ? [] : blocksFor(b.locations).slice(-40).map((x) => ({ lat: x.lat, lon: x.lon })))
     .concat((ex.exclude || []).map((p) => ({ lat: p[0], lon: p[1] }))).slice(0, 48);
   if (no.length) b.exclude_locations = no;
+  const ow = owLines(b.locations);
+  if (ow.length) b.linear_cost_factors = ow;
   return b;
 }
 /* 日本時間の「いま」。時間帯で通れない道（歩行者用道路など）を経路サーバーに避けてもらうために渡す */
 function jstNow() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16); }
 /* 「通れない」で登録した道のうち、この移動に関係しそうなもの */
 let BLOCKS = store.get('blocks', []);
-/* 地図の一方通行の登録漏れが、利用者の報告で分かった道。line＝道の形、pts＝経路から外すための地点（区間ごとに1つ）、
-   ends＝その道の上が出発地・目的地のときに代わりに使う、手前の角。
-   地図（OpenStreetMap）が直ったら消してよい */
-const FIXES = [
-  { name: '妙光寺（品川区西品川1丁目）の東側の道', way: 217625520,
-    line: [[35.613101, 139.731066], [35.613754, 139.731393], [35.613976, 139.731206], [35.614014, 139.731169]],
-    pts: [[35.61342, 139.731225], [35.613865, 139.7313]],
-    ends: [[35.61311, 139.73098], [35.61409, 139.73134]] }
-];
-function fixPoints(locs) {
-  const la = locs.map((p) => p.lat), lo = locs.map((p) => p.lon), m = 0.3, out = [];
-  FIXES.forEach((f) => {
-    const q = f.pts[0];
-    if (q[0] < Math.min(...la) - m || q[0] > Math.max(...la) + m || q[1] < Math.min(...lo) - m || q[1] > Math.max(...lo) + m) return;
-    f.pts.forEach((p) => out.push({ lat: p[0], lon: p[1] }));
-  });
-  return out;
+/* ---- 警察の一方通行データ（JARTIC「交通規制情報」を加工。data/oneway/ は tools/build_oneway.py で作る）----
+   地図（OpenStreetMap）に一方通行の登録がない道でも、向きと時間帯が分かる */
+const OW = { index: null, tiles: {}, lines: [], failAt: 0 };
+function owIndex() {
+  if (!OW.index) {
+    OW.index = fetchT('data/oneway/index.json', {}, 10000).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((d) => Object.assign(d, { set: new Set(d.tiles) }));
+    OW.index.catch(() => { OW.index = null; });
+  }
+  return OW.index;
 }
-/* 出発地・目的地がその道の上なら、近い方の角に置きかえる（経路サーバーは、外した道でも端の数十mは使ってしまうため） */
-function fixEnd(l) {
-  const p = [l.lat, l.lon], f = FIXES.find((x) => lineDist(p, x.line) < 25);
-  if (!f) return l;
-  const e = f.ends.reduce((a, b) => (haversine(p, a) <= haversine(p, b) ? a : b)), o = Object.assign({}, l, { lat: e[0], lon: e[1] });
-  delete o.heading; delete o.heading_tolerance;
-  return o;
+function owTile(k) {
+  if (!OW.tiles[k]) {
+    OW.tiles[k] = fetchT('data/oneway/' + k + '.json', {}, 10000).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((a) => a.map((x) => ({ g: decodePolyline(x[0], 5), v: x[1] || 7, h: x[2] || null, u: !!x[3] })));
+    OW.tiles[k].catch(() => { delete OW.tiles[k]; });
+  }
+  return OW.tiles[k];
+}
+/* ルート沿いの一方通行を読み込み、約100mのマスごとに線分を引けるようにして返す。読めなければ null */
+async function owNear(coords) {
+  try {
+    const ix = await owIndex(), keys = new Set();
+    for (let i = 0; i < coords.length; i++) {
+      const a = coords[Math.max(0, i - 1)], b = coords[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) / 0.01));
+      for (let k = 0; k <= n; k++) {
+        const y = a[0] + (b[0] - a[0]) * k / n, x = a[1] + (b[1] - a[1]) * k / n;
+        [-1e-4, 1e-4].forEach((d) => [-1e-4, 1e-4].forEach((f) => keys.add(Math.floor((y + d) * ix.step) + '_' + Math.floor((x + f) * ix.step))));
+      }
+    }
+    const lists = await Promise.all([...keys].filter((k) => ix.set.has(k)).map(owTile)), grid = new Map(), seen = new Set();
+    lists.forEach((l) => l.forEach((w) => {
+      const id = w.g[0].join() + '|' + w.g[w.g.length - 1].join() + '|' + w.g.length + '|' + w.v + JSON.stringify(w.h);
+      if (seen.has(id)) return;
+      seen.add(id);
+      for (let i = 1; i < w.g.length; i++) {
+        const a = w.g[i - 1], b = w.g[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) / 0.0005)), put = new Set();
+        for (let k = 0; k <= n; k++) put.add(Math.floor((a[0] + (b[0] - a[0]) * k / n) * 1000) + '_' + Math.floor((a[1] + (b[1] - a[1]) * k / n) * 1000));
+        put.forEach((c) => { if (!grid.has(c)) grid.set(c, []); grid.get(c).push({ a, b, w }); });
+      }
+    }));
+    return { grid, month: ix.month };
+  } catch (e) { return null; }
+}
+/* 時間帯つきの規制が、その時刻に効いているか（前後10分は効いているとみなす）。曜日は見ない（安全側） */
+function owActive(h, ms) {
+  if (!h) return true;
+  const m = Math.floor(ms / 60000 + 540) % 1440, f = (x) => Math.floor(x / 100) * 60 + x % 100;
+  return h.some(([s, e]) => { const len = (f(e) - f(s) + 1440) % 1440 || 1440; return (m - f(s) + 10 + 2880) % 1440 <= len + 20; });
+}
+/* 道の一部（b〜f番目の点）が、一方通行の向きに合っているかを約10mごとに調べる */
+function owCheck(near, cls, shape, cum, b, f, at) {
+  const bit = cls === 'moped' ? 1 : cls === 'c125' ? 2 : 4, z = { ok: 0, ng: 0, later: 0, unk: 0, n: 0, h: null };
+  for (let i = b; i < f; i++) {
+    const p = shape[i], q = shape[i + 1], L = (cum[i + 1] - cum[i]) * 1000;
+    if (L < 1) continue;
+    const kx = 111320 * Math.cos(p[0] * Math.PI / 180), ky = 110540, ux = (q[1] - p[1]) * kx / L, uy = (q[0] - p[0]) * ky / L, n = Math.max(1, Math.round(L / 10));
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], cy = Math.floor(m[0] * 1000), cx = Math.floor(m[1] * 1000);
+      let same = 99, opp = 99, unk = 99, ow = null;
+      for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) (near.grid.get((cy + yy) + '_' + (cx + xx)) || []).forEach((s) => {
+        if (!(s.w.v & bit)) return;
+        const ax = (s.a[1] - m[1]) * kx, ay = (s.a[0] - m[0]) * ky, dx = (s.b[1] - s.a[1]) * kx, dy = (s.b[0] - s.a[0]) * ky, L2 = dx * dx + dy * dy;
+        if (L2 < 0.25) return;
+        const cos = (dx * ux + dy * uy) / Math.sqrt(L2);
+        if (Math.abs(cos) < 0.85) return;
+        const g = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)), d = Math.hypot(ax + g * dx, ay + g * dy);
+        if (s.w.u) { if (owActive(s.w.h, at)) unk = Math.min(unk, d); } else if (cos > 0) same = Math.min(same, d); else if (d < opp) { opp = d; ow = s.w; }
+      });
+      const w = L / n;
+      z.n += w;
+      if (opp < 7 && opp + 1.5 < same) { if (owActive(ow.h, at)) { z.ng += w; if (ow.h) z.h = ow.h; } else { z.later += w; z.h = ow.h; } }
+      else if (same < 7) z.ok += w;
+      else if (unk < 7) z.unk += w;            // 一方通行だが、元データの向きがあてにならない道
+    }
+  }
+  return z;
+}
+/* 見つかった逆走の区間を覚え、以後の検索では「その向きだけ」通りにくくする（正しい向きは通れるまま） */
+function owLearn(c) {
+  let added = 0;
+  (c.analysis && c.analysis.wrong || []).forEach((w) => {
+    const id = w.g[0].join() + '|' + w.g[w.g.length - 1].join(), old = OW.lines.find((x) => x.id === id && !!x.h === !!w.h);
+    if (old) { old.t = Date.now(); return; }
+    OW.lines.push({ id, g: w.g, h: w.h, t: Date.now() }); added++;
+  });
+  if (OW.lines.length > 400) OW.lines = OW.lines.slice(-400);
+  return added;
+}
+function owLines(locs) {
+  const la = locs.map((p) => p.lat), lo = locs.map((p) => p.lon), m = 0.1;
+  return OW.lines.filter((x) => (!x.h || Date.now() - x.t < 20 * 60e3) && x.g[0][0] > Math.min(...la) - m && x.g[0][0] < Math.max(...la) + m && x.g[0][1] > Math.min(...lo) - m && x.g[0][1] < Math.max(...lo) + m).slice(-150)
+    .map((x) => ({ type: 'Feature', properties: { factor: 200 }, geometry: { type: 'LineString', coordinates: x.g.map((p) => [p[1], p[0]]) } }));
+}
+function wrongKm(c) { return c.analysis ? c.analysis.wrongKm || 0 : 0; }
+/* ルートに逆走の区間があれば、なくなるまで探し直す（最大5回）。なくせないときは、いちばん短いものを返す */
+async function fixWrong(cls, c, ex) {
+  let best = c;
+  await traceCand(cls, c);
+  for (let i = 0, cur = c; i < 5 && wrongKm(cur) > 0; i++) {
+    if (!owLearn(cur) && i) break;           // 同じ区間しか残っていない＝ほかに道がない
+    try {
+      cur = (await fetchCands(cls, Object.assign({}, ex, { alternates: 0, co: c.costing_options, exclude: c.exclude, tag: c.tag })))[0];
+      await traceCand(cls, cur);
+    } catch (e) { break; }
+    if (!cur.analysis || !cur.analysis.usedTrace) break;
+    if (wrongKm(cur) < wrongKm(best)) best = cur;
+  }
+  return best;
 }
 /* 点から折れ線までの距離(m) */
 function lineDist(p, line) {
@@ -1148,6 +1246,7 @@ async function avoidNarrow(cls, c, ex) {
     if (pts.reduce((a, x) => a + x.b - x.a, 0) < 0.04) return c;
     const n = (await fetchCands0(cls, Object.assign({}, ex, { alternates: 0, co: c.costing_options, exclude: (c.exclude || []).concat(pts.slice(0, 30).map((x) => x.p)), tag: '細い道を避ける' })))[0];
     await traceCand(cls, n);
+    if (wrongKm(n) > wrongKm(c)) { owLearn(n); return c; }
     const t = c.summary.time;
     return n.analysis && n.analysis.usedTrace && n.summary.time <= t + Math.max(60, Math.min(180, t * 0.25)) && narrowKm(n) < narrowKm(c) * 0.7 ? n : c;
   } catch (e) { return c; }                  // 見つからなければ元のルートのまま（注意の表示は残る）
@@ -1160,7 +1259,7 @@ function dedupeCands(list) {
   return out;
 }
 /* 時間に「信号1か所＝45秒」「踏切1か所＝150秒（踏切を避ける時は900秒）」を足して比べる */
-function stopScore(c) { return baseScore(c) + 150 * narrowKm(c); }
+function stopScore(c) { return baseScore(c) + 150 * narrowKm(c) + (wrongKm(c) ? 1e5 + 1e5 * wrongKm(c) : 0); }
 /* 一方通行かどうかが地図から確かめられない細い道の長さ(km)。1kmにつき150秒ぶん選ばれにくくする */
 function narrowKm(c) { return c.analysis ? c.analysis.narrowKm || 0 : 0; }
 function baseScore(c) {
@@ -1239,10 +1338,18 @@ async function computeRoute(cls, progress) {
       }
     }
   }
-  const best0 = wantStops ? pickBest(cands) : cands[0];
-  say(label + '：細い道を確認しています…');
+  let best0 = wantStops ? pickBest(cands) : cands[0];
+  say(label + '：一方通行と細い道を確認しています…');
+  await traceCand(cls, best0);
+  if (wrongKm(best0)) {
+    const f = await fixWrong(cls, best0, {});
+    if (f !== best0) { cands = cands.concat(f); if (wantStops) f.counting = ensureStops([f]); best0 = f; }
+  }
   const best1 = await avoidNarrow(cls, best0, {});
   if (best1 !== best0) { cands = cands.concat(best1); if (wantStops) best1.counting = ensureStops([best1]); }
+  if (cls === S.cls && best1.analysis && !(best1.analysis.usedTrace && best1.analysis.police)) toast('一方通行の照合ができませんでした。標識をよく確認するか、少し待って検索し直してください。');
+  if (!wrongKm(best1)) cands = cands.filter((c) => !wrongKm(c));     // 逆走を含む候補は選べないようにする
+  else if (cls === S.cls) toast('一方通行の標識を確認してほしい区間があります。「注意ポイント」で場所を見てください。');
   const r = { cls, key, cands, chosen: 0, best: 0, error: null };
   r.best = cands.indexOf(best1);
   useCandidate(r, r.best);
@@ -1264,6 +1371,7 @@ function traceCand(cls, c) {
 }
 async function traceCand0(cls, c) {
   if (c.analysis && c.analysis.usedTrace) return;
+  const near = owNear(c.coords);
   try {
     const t = await valhalla('trace_attributes', {
       encoded_polyline: c.shape,
@@ -1276,7 +1384,7 @@ async function traceCand0(cls, c) {
         action: 'include'
       }
     });
-    c.analysis = buildWarnings(Object.assign({ cls }, c), t);
+    c.analysis = buildWarnings(Object.assign({ cls }, c), t, await near);
   } catch (e) {
     c.traceError = e.message;
     c.analysis = buildWarnings(Object.assign({ cls }, c), null);
@@ -1304,11 +1412,21 @@ const SEG_META = {
   bypass: { level: 'warn', ic: 'BP', title: 'バイパス区間',
     body: () => '一部が自動車専用になっているバイパスがあります。入口の「自動車専用」標識に注意してください。' },
   narrow: { level: 'warn', ic: '細', title: '一方通行かもしれない細い道',
-    body: () => '地図では両方向に通れる道ですが、一方通行の登録が漏れていることがあります。入口の標識を確認し、進入禁止なら入らないでください。走行中は「通れない」を押すと、その道を避けて引き直します。' },
+    body: (cls, s, police) => (police ? '警察の公開データにも地図にも一方通行の登録がない道です。ただし、どちらにも載っていないことがまれにあります。' : '地図では両方向に通れる道ですが、一方通行の登録が漏れていることがあります（警察のデータは読み込めませんでした）。') + '入口の標識を確認し、進入禁止なら入らないでください。走行中は「通れない」を押すと、その道を避けて引き直します。' },
+  wrong: { level: 'danger', ic: '逆', title: '一方通行を逆に進む区間',
+    body: (cls, s) => '警察の公開データでは、この向きに進めない一方通行です' + owHours(s.h) + '。ほかの道が見つかりませんでした。乗ったまま入らず、エンジンを切って押して歩くか、手前で止めてください。' },
+  owunk: { level: 'danger', ic: '一', title: '一方通行の道（向きは標識で確認）',
+    body: () => '警察の公開データでは一方通行ですが、進める向きがはっきりしない道です。ほかの道が見つかりませんでした。入口の標識を確認し、進入禁止なら入らないでください。' },
+  owlate: { level: 'warn', ic: '時', title: '時間帯によって一方通行になる道',
+    body: (cls, s) => '警察の公開データでは、時間帯によってこの向きに進めなくなります' + owHours(s.h) + '。標識で時間を確認してください。' },
   highway: { level: 'info', ic: '高', title: '高速道路',
     body: () => '高速道路を通るルートです。' }
 };
 
+function owHours(h) {
+  const f = (x) => Math.floor(x / 100) + ':' + String(x % 100).padStart(2, '0');
+  return h ? '（' + h.map((x) => f(x[0]) + '〜' + f(x[1])).join('、') + '）' : '';
+}
 function classify(cls, roadClass, toll, name) {
   if (roadClass === 'motorway') return isBig(cls) ? 'highway' : 'motorway';
   if (toll) return 'toll';
@@ -1316,7 +1434,7 @@ function classify(cls, roadClass, toll, name) {
   return null;
 }
 
-function buildWarnings(r, trace) {
+function buildWarnings(r, trace, near) {
   const cls = r.cls;
   let shape = r.coords, cum = r.cum, edges = null;
   if (trace && Array.isArray(trace.edges) && trace.edges.length) {
@@ -1352,11 +1470,22 @@ function buildWarnings(r, trace) {
   }
 
   /* 一方通行の登録が漏れやすい道：片側1車線以下で、両方向に通れることになっている生活道路・路地 */
-  const cuts = [], runs = [], narrowPts = [];
-  let nKm = 0;
+  const cuts = [], runs = [], narrowPts = [], wrong = [];
+  let nKm = 0, wKm = 0;
+  const T = cum[last] || 1, sec = r.summary ? r.summary.time : 0;
   (edges || []).forEach((e) => {
     const b = clamp(e.begin_shape_index), f = clamp(e.end_shape_index), len = e.length || 0;
     cuts.push(+cum[b].toFixed(4));
+    // 警察のデータとの照合。地図で一方通行の道は、向きどおりにしか案内されないので調べない
+    const z = near && e.traversability !== 'forward' ? owCheck(near, cls, shape, cum, b, f, Date.now() + sec * 1000 * cum[b] / T) : null;
+    const hit = (v) => z && v >= 12 && (v >= z.n * 0.5 || v >= 25);
+    if (z && (hit(z.ng) || hit(z.later) || hit(z.unk))) {
+      const type = z.unk > z.ng && z.unk > z.later ? 'owunk' : z.ng >= z.later ? 'wrong' : 'owlate', now = type !== 'owlate', p = runs[runs.length - 1];
+      if (now) { wrong.push({ g: shape.slice(b, f + 1), h: z.h }); wKm += len; }
+      if (p && p.type === type && b - p.end <= 1) { p.end = f; p.len += len; } else runs.push({ type, begin: b, end: f, len, names: [], h: z.h });
+      return;
+    }
+    if (z && z.ok >= z.n * 0.5) return;        // 一方通行で、向きも合っていると確かめられた道
     const small = e.road_class === 'residential' || e.road_class === 'service_other' || (e.road_class === 'unclassified' && len < 0.15);
     if (!small || e.traversability !== 'both' || e.lane_count > 1) return;
     nKm += len;
@@ -1364,15 +1493,15 @@ function buildWarnings(r, trace) {
     const w = cum[j + 1] - cum[j], t = w > 0 ? (mid - cum[j]) / w : 0;
     narrowPts.push({ p: [shape[j][0] + (shape[j + 1][0] - shape[j][0]) * t, shape[j][1] + (shape[j + 1][1] - shape[j][1]) * t], a: cum[b], b: cum[f] });
     const p = runs[runs.length - 1];
-    if (p && cum[b] - cum[p.end] < 0.08) { p.end = f; p.len = cum[f] - cum[p.begin]; } else runs.push({ type: 'narrow', begin: b, end: f, len, names: [] });
+    if (p && p.type === 'narrow' && cum[b] - cum[p.end] < 0.08) { p.end = f; p.len = cum[f] - cum[p.begin]; } else runs.push({ type: 'narrow', begin: b, end: f, len, names: [] });
   });
-  runs.filter((x) => x.len >= 0.04).forEach((x) => segs.push(x));
+  runs.filter((x) => x.type !== 'narrow' || x.len >= 0.04).forEach((x) => segs.push(x));
 
   const items = segs.map((s) => {
     const meta = SEG_META[s.type];
     return {
       kind: s.type, level: meta.level, ic: meta.ic, title: meta.title,
-      body: meta.body(cls), idx: s.begin, point: shape[s.begin],
+      body: meta.body(cls, s, !!near), idx: s.begin, quiet: s.type === 'narrow' && !!near, point: shape[s.begin],
       at: cum[s.begin], len: s.len, names: s.names, coords: shape.slice(s.begin, s.end + 1)
     };
   });
@@ -1418,7 +1547,7 @@ function buildWarnings(r, trace) {
     const a = cum[clamp(e.begin_shape_index)], b = cum[clamp(e.end_shape_index)], p = limits[limits.length - 1];
     if (p && p.v === v && a - p.b < 0.005) p.b = b; else limits.push({ a, b, v });
   });
-  return { items, twoStepChecked, usedTrace: !!edges, limits, narrowKm: nKm, narrowPts, cuts };
+  return { items, twoStepChecked, usedTrace: !!edges, limits, narrowKm: nKm, narrowPts, cuts, wrong, wrongKm: wKm, police: near ? near.month : null };
 }
 
 /* ============================================================
@@ -1946,7 +2075,10 @@ $('#stepList').addEventListener('click', (e) => {
   if (!isWide()) $('#sheet').classList.add('min');
 });
 
-$('#infoBtn').addEventListener('click', () => $('#modal').classList.add('open'));
+$('#infoBtn').addEventListener('click', () => {
+  $('#modal').classList.add('open');
+  owIndex().then((d) => { $('#owMonth').textContent = d.month + '分'; }, () => { $('#owMonth').textContent = '読み込めませんでした'; });
+});
 $('#modalClose').addEventListener('click', () => $('#modal').classList.remove('open'));
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#modal').classList.remove('open'); });
 
@@ -2165,7 +2297,7 @@ function drawNav() {
   NAV.alerts.forEach((a) => {
     if (a.it.kind === 'narrow') L.polyline(a.it.coords, { color: '#fbbf24', weight: 5, dashArray: '4 9', interactive: false }).addTo(NAV.layer);
     else if (a.it.kind === 'rail') L.marker(a.it.point, { icon: L.divIcon({ className: 'railmk', html: '<span>踏</span>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false, keyboard: false }).addTo(NAV.layer);
-    else if (a.it.kind === 'ban' || a.it.kind === 'owc') L.marker(a.it.point, { icon: L.divIcon({ className: 'railmk', html: '<span>規</span>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false, keyboard: false }).addTo(NAV.layer);
+    else if (['ban', 'owc', 'wrong', 'owunk', 'owlate'].indexOf(a.it.kind) >= 0) L.marker(a.it.point, { icon: L.divIcon({ className: 'railmk', html: '<span>規</span>', iconSize: [26, 26], iconAnchor: [13, 13] }), interactive: false, keyboard: false }).addTo(NAV.layer);
   });
   NAV.vias.forEach((v) => L.marker([v.lat, v.lon], { icon: viaIcon(), interactive: false, keyboard: false }).addTo(NAV.layer));
 }
@@ -2175,10 +2307,13 @@ const ALERT = {
   toll: [800, 'この先、有料道路です。', '有料道路'], bypass: [600, 'この先、バイパスです。自動車専用の標識に注意してください。', 'バイパス'],
   narrow: [150, 'この先、細い道です。一方通行の標識を確認してください。', '一方通行の標識を確認'],
   owc: [500, 'この先、時間帯によって一方通行になる道です。標識を確認してください。', '時間帯で一方通行'],
+  wrong: [200, 'この先、一方通行を逆に進む区間です。乗ったまま入らないでください。', '一方通行の逆向き・進入禁止'],
+  owunk: [200, 'この先、一方通行の道です。進める向きを標識で確認してください。', '一方通行の標識を確認'],
+  owlate: [300, 'この先、時間帯によって一方通行になる道です。標識を確認してください。', '時間帯で一方通行'],
   ban: [800, 'この先、二輪車の通行規制の登録があります。標識を確認してください。', '二輪車の規制あり']
 };
 function buildAlerts() {
-  NAV.alerts = itemsFor(Object.assign({}, NAV.c, { cls: NAV.cls })).filter((it) => ALERT[it.kind]).map((it) => ({ it, km: it.at, a: ALERT[it.kind], key: it.kind + it.at.toFixed(2) }));
+  NAV.alerts = itemsFor(Object.assign({}, NAV.c, { cls: NAV.cls })).filter((it) => ALERT[it.kind] && !it.quiet).map((it) => ({ it, km: it.at, a: ALERT[it.kind], key: it.kind + it.at.toFixed(2) }));
 }
 
 /* 進んだ距離 → 標準の経過時間 */
@@ -2348,7 +2483,9 @@ async function reroute(force, first) {
   try {
     const cs = await fetchCands(NAV.cls, { from, vias: NAV.vias, co: NAV.c.costing_options, exclude: NAV.c.exclude, tag: '引き直し' });
     if (!NAV.on || tok !== NAV.tok) return;
-    const c1 = await avoidNarrow(NAV.cls, cs[0], { from, vias: NAV.vias });
+    const c0 = await fixWrong(NAV.cls, cs[0], { from, vias: NAV.vias });
+    if (!NAV.on || tok !== NAV.tok) return;
+    const c1 = await avoidNarrow(NAV.cls, c0, { from, vias: NAV.vias });
     if (!NAV.on || tok !== NAV.tok) return;
     NAV.offN = 0; NAV.offT = 0; NAV.first = true;
     if (NAV.demo) NAV.demoKm = 0;
@@ -3221,7 +3358,7 @@ const rsAtBoot = (() => { const r = store.get('resume', null); return r && r.to 
 applyClassUI();
 bootNav();
 bootPlus();
-window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, PL, WX, wxText, wxAt, routeTiles, lineDist, FIXES, blockAhead, routeBody, narrowKm, get BLOCKS() { return BLOCKS; }, navWx, current, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
+window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, PL, WX, wxText, wxAt, routeTiles, lineDist, OW, owNear, owCheck, owActive, fixWrong, traceCand, blockAhead, routeBody, narrowKm, wrongKm, get BLOCKS() { return BLOCKS; }, navWx, current, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
 })();
 </script>
 </body>
