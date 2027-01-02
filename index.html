@@ -128,6 +128,7 @@ h2.sec:first-child{margin-top:4px}
 .okbox{font-size:13px;color:#0b6b4b;background:#e9f7f0;border-radius:10px;padding:10px 12px}
 .note{font-size:12px;color:var(--sub);background:var(--bg);border-radius:10px;padding:8px 10px;margin:6px 0}
 .note.err{color:#8a1f19;background:#fdecea}
+#spRetry{border:1px solid currentColor;background:#fff;color:inherit;border-radius:9px;min-height:40px;padding:2px 14px;font-weight:700;margin-left:6px}
 
 .gbtn{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:11px;min-height:46px;text-decoration:none;color:var(--ink);font-weight:800;background:#fff;margin-top:4px}
 .gbtn:hover{background:var(--bg)}
@@ -256,6 +257,15 @@ ol.steplist{list-style:none;padding:0;margin:0}
 .spot .act button.go{background:var(--accent);border-color:var(--accent);color:#fff}
 .pform{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px;background:var(--bg);border-radius:10px;padding:8px}
 .pform input{width:84px}
+.cheap{border:2px solid var(--accent);border-radius:12px;padding:10px;margin-bottom:8px}
+.cheap>b{font-size:14.5px}
+.cheap .gbtn{text-align:center;padding:8px 10px;font-size:13.5px;line-height:1.35}
+.cheap .gbtn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.cheap form{display:flex;gap:6px;margin-top:8px}
+.cheap input{flex:1;min-width:0;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;min-height:44px;padding:4px 8px;background:#fff;color:var(--ink)}
+.cheap form button{border:1px solid var(--line);background:#fff;border-radius:9px;min-height:44px;padding:4px 14px;font-weight:700}
+.pform .ck{display:flex;align-items:center;gap:6px;width:100%;min-height:40px}
+.pform .ck input{width:22px;height:22px;min-height:0}
 .linkrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
 .linkrow .gbtn{font-size:12.5px;text-align:center;padding:4px 6px}
 
@@ -296,7 +306,8 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
 #nEta b{display:block;font-size:26px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
 #nEta b.long{font-size:20px;line-height:1.5}
 #nEta span{font-size:12.5px;color:#9aa7b5}
-#nBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#nBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#nBtns button{font-size:13.5px;padding:2px;word-break:keep-all}
 #nBtns .end{background:#9f1d18}
 #nBtns button[aria-pressed="false"]{background:#4b5563;color:#d1d5db}
 #nSide{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 178px);display:flex;justify-content:space-between;align-items:flex-end}
@@ -435,7 +446,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
         <button type="button" class="secondary" id="cmpBtn">3車種を比較</button>
       </div>
       <div class="quick" id="quick" aria-label="スポットを探す">
-        <button type="button" data-k="park">駐車場<br>（料金順）</button><button type="button" data-k="fuel">ガソリン<br>スタンド</button><button type="button" data-k="rest">道の駅<br>SA・PA</button><button type="button" data-k="conv">コンビニ</button>
+        <button type="button" data-k="park">駐車場<br>（料金順）</button><button type="button" data-k="fuel">給油<br>（安い順）</button><button type="button" data-k="rest">道の駅<br>SA・PA</button><button type="button" data-k="conv">コンビニ</button>
       </div>
       <div class="status" id="status" hidden><span id="statusText"></span><div class="bar"></div></div>
     </div>
@@ -477,6 +488,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
     <div id="nBtns">
       <button type="button" id="nVoice" aria-pressed="true">音声 ON</button>
       <button type="button" id="nUp">進行方向</button>
+      <button type="button" id="nFuel">給油</button>
       <button type="button" id="nSpot">スポット</button>
       <button type="button" id="nEnd" class="end">終了</button>
     </div>
@@ -487,7 +499,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
   <header><b id="spTitle">スポット</b><button type="button" class="iconbtn" id="spClose" aria-label="閉じる">×</button></header>
   <div class="ctl">
     <div class="tabs" id="spTabs">
-      <button type="button" data-k="park">駐車場</button><button type="button" data-k="fuel">ガソリン</button><button type="button" data-k="rest">道の駅・SA</button><button type="button" data-k="conv">コンビニ</button>
+      <button type="button" data-k="park">駐車場</button><button type="button" data-k="fuel">給油</button><button type="button" data-k="rest">道の駅・SA</button><button type="button" data-k="conv">コンビニ</button>
     </div>
     <select id="spArea" aria-label="探す場所"></select>
     <select id="spStay" aria-label="停める時間"><option value="60">1時間停める</option><option value="120">2時間停める</option><option value="180">3時間停める</option><option value="360">6時間停める</option><option value="720">12時間停める</option><option value="1440">24時間停める</option></select>
@@ -504,6 +516,7 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
     <label class="row">実燃費（km/L）<input type="number" inputmode="decimal" id="cKmpl" min="5" max="100" step="0.5"></label>
     <label class="row">タンク容量（L）<input type="number" inputmode="decimal" id="cTank" min="1" max="40" step="0.1"></label>
     <label class="row">ガソリン単価（円/L）<input type="number" inputmode="numeric" id="cGas" min="50" max="400"></label>
+    <label class="row">入れる油種<select id="cOct"><option value="0">レギュラー</option><option value="1">ハイオク</option></select></label>
     <p class="note" id="cRange"></p>
     <button type="button" class="secondary" id="cFull">満タンにした（走行距離を0に戻す）</button>
     <h4>音声案内</h4>
@@ -554,6 +567,13 @@ body.nav #nav{display:block;position:fixed;inset:0;z-index:600;pointer-events:no
       <li>OpenStreetMap に料金が登録されている駐車場は、停める時間に合わせた合計額を計算して安い順に並べます。料金が未登録の場所は「料金不明」と出ます。</li>
       <li><b>料金まで登録されている場所はまだ少ないです。</b>「全国バイク駐車場案内」（日本二輪車普及安全協会）のボタンで、その場所の近くの駐車場・料金・対応排気量を確認できます。</li>
       <li>看板やサイトで見た料金を「料金を入力」から保存すると、次からその端末で金額順に並びます。地図をタップして駐車場そのものを登録することもできます。</li>
+    </ul>
+    <h4>安いガソリンスタンド</h4>
+    <ul>
+      <li>「給油」を押すと、今いる場所か、この先のルートが通る市区町村を調べ、投稿サイト gogo.gs の「安い順」ページをまとめて開けます。レギュラーかハイオクかは設定で選べます。</li>
+      <li><b>店ごとの価格を、このアプリに自動で取り込むことはできません。</b>価格を無料で配る公式データがなく、投稿サイトは複製を禁じているためです。見つけた店は、住所か店名を貼りつけて「探す」を押すと、経由地にできます。</li>
+      <li>看板などで見た価格を「価格を入力」で保存すると、この端末で安い順に並びます。遠い店は寄り道のガソリン代も足して比べ、8日以上前の記録は「古い」として後ろに回します。</li>
+      <li>投稿された価格は、実際と違うことがあります。会員価格のこともあるので、店頭の表示を確認してください。</li>
     </ul>
     <h4>快走路を優先</h4>
     <ul><li>高速を使わない別ルートも探し、カーブの多さ・信号の少なさ・時間のバランスで選びます。最速の1.8倍または+1時間を超えるルートは選びません。</li></ul>
@@ -2085,9 +2105,10 @@ $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') $('#
 /* ============================================================
    あなたのバイク（燃費・タンク・満タンからの走行距離）
    ============================================================ */
-const BIKE = Object.assign({ kmpl: 30, tank: 11, gas: 170, since: 0 }, store.get('bike', {}));
+const BIKE = Object.assign({ kmpl: 30, tank: 11, gas: 170, since: 0, oct: 0 }, store.get('bike', {}));
 function saveBike() { store.set('bike', BIKE); }
 function rangeLeft() { return Math.max(0, BIKE.kmpl * BIKE.tank - BIKE.since); }
+function filledUp() { BIKE.since = 0; NAV.fuelTold = false; saveBike(); }
 function fuelText(km) {
   const l = km / BIKE.kmpl;
   return '燃料 約' + l.toFixed(1) + 'L・' + Math.round(l * BIKE.gas).toLocaleString() + '円'
@@ -2457,7 +2478,7 @@ function guide() {
   });
   if (!NAV.alertNow) NAV.alertNow = narrow;
   if (!NAV.demo) {
-    if (!NAV.fuelTold && rangeLeft() < 50) { NAV.fuelTold = true; say('走れる距離が、残りおよそ50キロです。給油を検討してください。', 1); }
+    if (!NAV.fuelTold && rangeLeft() < 50) { NAV.fuelTold = true; say('走れる距離が、残りおよそ50キロです。画面の「給油」ボタンで、安い店を探せます。停車してから操作してください。', 1); }
     if (NAV.rideT > 5400) { NAV.rideT = 0; say('1時間半ほど走り続けています。そろそろ休憩しませんか。', 1); }
   }
 }
@@ -2751,25 +2772,26 @@ function spotAreas() {
   if (S.to) o.push(['to', '目的地の近く']);
   const r = NAV.on ? NAV.c : current();
   if (r && !r.error) o.push(['route', NAV.on ? 'この先のルート沿い' : 'ルート沿い']);
-  if (NAV.on) o.push(['me', '現在地の近く']);
+  o.push(['me', '現在地の近く']);
   o.push(['map', '地図の中心']);
   return o;
 }
 function openSpots(kind) {
+  SP.findQ = '';
   if (NAV.on && NAV.follow) { NAV.follow = false; NAV.freed = Date.now(); layoutNav(); }
   $('#spots').classList.add('open');
   if (!isWide()) { $('#panel').classList.add('collapsed'); $('#sheet').classList.add('min'); }
   const areas = spotAreas(), has = (k) => areas.some((a) => a[0] === k);
   $('#spArea').innerHTML = areas.map((a) => '<option value="' + a[0] + '">' + a[1] + '</option>').join('');
-  $('#spArea').value = kind === 'park' ? (has('to') ? 'to' : 'map') : has('route') ? 'route' : 'map';
+  $('#spArea').value = kind === 'park' ? (has('to') ? 'to' : 'map') : has('route') ? 'route' : kind === 'fuel' ? 'me' : 'map';
   setKind(kind);
 }
 function setKind(k) {
   SP.kind = k;
   document.querySelectorAll('#spTabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
   const park = k === 'park';
-  $('#spStay').hidden = !park; $('#spMotoL').hidden = !park; $('#spSort').hidden = !park;
-  $('#spTitle').textContent = park ? '駐車場を料金で探す' : KIND[k];
+  $('#spStay').hidden = !park; $('#spMotoL').hidden = !park; $('#spSort').hidden = !park && k !== 'fuel';
+  $('#spTitle').textContent = park ? '駐車場を料金で探す' : k === 'fuel' ? '安いガソリンスタンドを探す' : KIND[k];
   loadSpots();
 }
 function closeSpots() {
@@ -2789,12 +2811,17 @@ function spotQuery(kind, a) {
 }
 async function loadSpots() {
   const id = ++SP.id, kind = SP.kind, area = $('#spArea').value, list = $('#spotList');
-  SP.edit = null; SP.sel = null; SP.layer.clearLayers();
-  list.innerHTML = '<p class="note">検索中…</p>';
+  SP.edit = null; SP.sel = null; SP.find = null; SP.place = null; SP.cheap = null; SP.list = []; SP.busy = true; SP.layer.clearLayers();
+  list.innerHTML = (kind === 'fuel' ? '<div class="cheap" id="cheap">' + cheapHtml() + '</div>' : '') + '<p class="note">検索中…</p>';
   const r = NAV.on ? NAV.c : current();
   let center = map.getCenter(), at = '', R = kind === 'park' ? 1200 : 5000, line = null, base = 0;
   if (area === 'to' && S.to) center = { lat: S.to.lat, lng: S.to.lon };
-  if (area === 'me' && NAV.pos) center = { lat: NAV.pos[0], lng: NAV.pos[1] };
+  let gpsErr = '';
+  if (area === 'me' && NAV.on && NAV.pos) center = { lat: NAV.pos[0], lng: NAV.pos[1] };
+  else if (area === 'me') {
+    try { const p = await herePoint(); center = { lat: p.lat, lng: p.lon }; } catch (e) { gpsErr = '現在地を取得できないため、地図の中心の近くを表示しています。'; }
+    if (id !== SP.id) return;
+  }
   if (kind === 'rest') R = 20000;
   SP.origin = [center.lat, center.lng];
   if (area === 'route' && r && !r.error) {
@@ -2805,6 +2832,7 @@ async function loadSpots() {
     while (line.length > 180 && tol < 600) { tol *= 1.6; line = simplify(part, tol); }
     at = '(around:' + Math.round((kind === 'park' ? 300 : 250) + tol) + ',' + line.map((p) => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(',') + ')';
   } else at = '(around:' + R + ',' + center.lat.toFixed(5) + ',' + center.lng.toFixed(5) + ')';
+  if (kind === 'fuel') loadCheap(id, area === 'route' && r && !r.error ? r : null, base);
   let data, err = '';
   try { data = await overpass('[out:json][timeout:40];(' + spotQuery(kind, at) + ');out center tags 400;', 'スポットのデータ'); }
   catch (e) { err = e.message; data = { elements: [] }; }
@@ -2820,6 +2848,11 @@ async function loadSpots() {
     out.forEach((s) => { s.moto = motoOf(s.t); });
     out = out.filter((s) => s.moto !== 'no');
   }
+  if (kind === 'fuel') {
+    out = out.concat(Object.keys(fuelPx).filter((k) => k.slice(0, 2) === 'fx').map((k) => ({ id: k, lat: fuelPx[k].lat, lon: fuelPx[k].lon, t: {}, name: fuelPx[k].name }))
+      .filter((s) => line ? true : haversine([s.lat, s.lon], SP.origin) * 1000 <= R));
+  }
+  SP.place = line ? { r, base } : null;
   out.forEach((s) => {
     if (line) {
       const m = projectWide(r, [s.lat, s.lon], base);
@@ -2833,7 +2866,7 @@ async function loadSpots() {
     if (seen.some((q) => haversine([q.lat, q.lon], [s.lat, s.lon]) < 0.15 && (q.name === s.name || kind === 'rest'))) return false;
     seen.push(s); return true;
   });
-  SP.list = out; SP.line = !!line; SP.err = err;
+  SP.list = out; SP.busy = false; SP.line = !!line; SP.err = [gpsErr, err].filter(Boolean).join(' ');
   drawSpots(true);
 }
 function projectWide(c, p, a) {
@@ -2848,22 +2881,127 @@ function projectWide(c, p, a) {
   return b;
 }
 function yenShort(s, stay) { const y = estimateYen(priceOf(s.id, s.t), stay); return y == null ? '料金?' : y === 0 ? '無料' : y.toLocaleString() + '円'; }
+/* ---- 給油：価格の記録と、安い順ページへの案内 ----
+   店ごとの価格を無料で配っている公式データはなく、投稿サイトは複製を禁じている。
+   そのため価格は取り込まず、今いる市区町村・これから通る市区町村の「安い順」ページを開く。自分で見た価格はこの端末に記録する。 */
+const fuelPx = store.get('fuelpx', {}), MUNI = { names: null, at: new Map() }, OCT = ['レギュラー', 'ハイオク'], FRESH = 7;
+function fuelPrice(id) { const x = fuelPx[id] && fuelPx[id][BIKE.oct]; return x ? { y: x.y, days: Math.max(0, Math.floor((jstDay(Date.now()) - jstDay(x.t)))) } : null; }
+function jstDay(ms) { return Math.floor((ms + 9 * 3600e3) / 864e5); }
+function fillL() { return Math.min(BIKE.tank, BIKE.since > 20 ? Math.max(1, BIKE.since / BIKE.kmpl) : BIKE.tank * 0.7); }
+/* 給油代＋寄り道のガソリン代（ルート沿いは往復、近くは片道。道のりは直線の1.3倍とみる） */
+function fuelCost(s, y) { const km = (SP.line ? s.off / 1000 * 2 : s.km) * 1.3; return y * (fillL() + km / BIKE.kmpl); }
+async function muniAt(p) {
+  const k = p[0].toFixed(2) + ',' + p[1].toFixed(2);
+  if (!MUNI.at.has(k)) {
+    const d = await (await fetchT('https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress?lat=' + p[0].toFixed(5) + '&lon=' + p[1].toFixed(5), {}, 8000)).json();
+    MUNI.at.set(k, d.results && +d.results.muniCd || 0);      // 海の上などは 0
+  }
+  return MUNI.at.get(k);
+}
+function cheapURL(codes) {
+  const pref = Math.floor(codes[0] / 1000);
+  return 'https://gogo.gs/ranking/' + pref + '?' + [['prefs[0]', pref]].concat(codes.map((c, i) => ['city[' + i + ']', String(c).padStart(5, '0')]), [['span', 1], ['mode', BIKE.oct], ['submit', 1]])
+    .map((x) => encodeURIComponent(x[0]) + '=' + x[1]).join('&');
+}
+/* 調べる地点：ルート沿いは、走れる距離（30〜100km）の先までを約2〜4kmおき。近くは中心と東西南北4km */
+function cheapPoints(r, base) {
+  if (!r) {
+    const o = SP.origin, a = 4 / 111, b = a / Math.cos(o[0] * Math.PI / 180);
+    return [o, [o[0] + a, o[1]], [o[0], o[1] + b], [o[0] - a, o[1]], [o[0], o[1] - b]];
+  }
+  const end = Math.min(r.cum[r.cum.length - 1], base + Math.min(100, Math.max(30, rangeLeft()))), step = Math.max(2, (end - base) / 24), o = [];
+  let next = base;
+  r.coords.forEach((c, i) => { if (r.cum[i] >= next && r.cum[i] <= end) { o.push(c); next = r.cum[i] + step; } });
+  return o;
+}
+async function loadCheap(id, r, base) {
+  SP.cheap = null;
+  const pts = cheapPoints(r, base), got = [];
+  if (!MUNI.names) fetch('data/muni.json').then((x) => x.json()).then((x) => { MUNI.names = x; if (id === SP.id && SP.cheap) drawCheap(); }, () => {});
+  let next = 0;
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    while (next < pts.length && id === SP.id) { const i = next++; try { got[i] = await muniAt(pts[i]); } catch (e) { /* 取れた分だけで案内する */ } }
+  }));
+  if (id !== SP.id) return;
+  const pref = new Map();
+  got.forEach((c) => { if (!c) return; const k = Math.floor(c / 1000), l = pref.get(k) || pref.set(k, []).get(k); if (!l.includes(c)) l.push(c); });
+  SP.cheap = Array.from(pref.values());
+  drawCheap();
+}
+function cheapHtml() {
+  const where = $('#spArea').value === 'route' ? 'この先のルートが通る市区町村' : 'このあたりの市区町村';
+  let h = '<b>' + OCT[BIKE.oct] + 'がいちばん安い店を調べる</b>';
+  if (!SP.cheap) h += '<div class="sm">' + where + 'を確認中…</div>';
+  else if (!SP.cheap.length) h += '<a class="gbtn go" target="_blank" rel="noopener" href="https://gogo.gs/ranking">gogo.gs で地域を選んで見る</a>';
+  else {
+    h += '<div class="sm">' + where + 'の価格を、投稿サイト gogo.gs で安い順に見られます。</div>';
+    h += SP.cheap.map((l) => {
+      const n = l.map((c) => MUNI.names && MUNI.names[c]).filter(Boolean), t = n.slice(0, 4).join('・') + (n.length > 4 ? ' ほか' + (n.length - 4) : '');
+      return '<a class="gbtn go" target="_blank" rel="noopener" href="' + esc(cheapURL(l)) + '">安い順に見る<br>' + esc(t) + '</a>';
+    }).join('');
+  }
+  return h + '<a class="gbtn" target="_blank" rel="noopener" href="https://gasmap.jp/map">地図で価格を見る（ガソリンマップ）</a>'
+    + '<form id="fuelFind"><input type="search" enterkeyhint="search" aria-label="見つけた店の住所か店名" placeholder="見つけた店の住所か店名" value="' + esc(SP.findQ || '') + '"><button type="submit">探す</button></form>';
+}
+function drawCheap() { const e = $('#cheap'); if (e && !e.contains(document.activeElement)) e.innerHTML = cheapHtml(); else if (e) { const q = e.querySelector('input'); SP.findQ = q.value; const on = document.activeElement === q; e.innerHTML = cheapHtml(); if (on) e.querySelector('input').focus(); } }
+/* サイトで見つけた店を、住所か店名から一覧に足す。近くに登録済みのスタンドがあれば、そちらを選ぶ */
+async function findFuel(q) {
+  const id = SP.id; SP.findQ = q;
+  let l = [];
+  try { l = await geocode(q); } catch (e) { toast(e.message); return; }
+  while (SP.busy && id === SP.id) await new Promise((ok) => setTimeout(ok, 200));   // スタンドの一覧がそろってから重ねる
+  if (id !== SP.id) return;
+  const far = (p) => haversine(SP.origin, [p.lat, p.lon]);
+  l = l.filter((p) => SP.place || far(p) < 60).slice(0, 3);
+  if (!l.length) { toast('見つかりませんでした。住所（番地まで）で試してください。'); return; }
+  SP.find = l.map((p) => {
+    const at = [p.lat, p.lon], hit = SP.list.filter((s) => haversine([s.lat, s.lon], at) < 0.06).sort((a, b) => haversine([a.lat, a.lon], at) - haversine([b.lat, b.lon], at))[0];
+    if (hit) return hit.id;
+    const s = { id: 'fx' + p.lat.toFixed(5) + '_' + p.lon.toFixed(5), lat: p.lat, lon: p.lon, t: {}, name: p.label === q ? q : p.label };
+    if (SP.place) { const m = projectWide(SP.place.r, at, SP.place.base); s.km = m.at - SP.place.base; s.off = m.d; } else s.km = far(p);
+    SP.list.push(s); return s.id;
+  }).filter((x, i, a) => a.indexOf(x) === i);
+  if (document.activeElement) document.activeElement.blur();
+  pickSpot(SP.find[0], true);
+}
+function fuelForm(s) {
+  const p = fuelPrice(s.id);
+  return '<div class="pform"><label>' + OCT[BIKE.oct] + ' <input data-f="y" type="number" inputmode="numeric" min="80" max="400" value="' + (p ? p.y : '') + '"> 円/L</label>'
+    + '<label class="ck"><input data-f="full" type="checkbox"> ここで満タンにした</label>'
+    + '<button type="button" data-a="fsave">保存</button>' + (p ? '<button type="button" data-a="fclear">入力を消す</button>' : '') + '</div>';
+}
+function saveFuel(s, box) {
+  const y = +box.querySelector('[data-f="y"]').value, full = box.querySelector('[data-f="full"]').checked;
+  if (!(y >= 80 && y <= 400) && !(full && !y)) { toast('1Lの価格を80〜400円で入力してください。'); return; }
+  if (y) { const e = fuelPx[s.id] || (fuelPx[s.id] = { name: s.name, lat: s.lat, lon: s.lon }); e[BIKE.oct] = { y, t: Date.now() }; store.set('fuelpx', fuelPx); }
+  if (full) { if (y) BIKE.gas = y; filledUp(); }
+  SP.edit = null; drawSpots(false); if (full && !NAV.on && current()) renderSummary(current());
+  toast(full ? '満タンから数え直します。' : '価格を保存しました。', true);
+}
+function clearFuel(s) { delete fuelPx[s.id][BIKE.oct]; if (!fuelPx[s.id][0] && !fuelPx[s.id][1]) delete fuelPx[s.id]; store.set('fuelpx', fuelPx); SP.edit = null; drawSpots(false); }
+
 function drawSpots(fit) {
-  const park = SP.kind === 'park', stay = +$('#spStay').value, big = isBig(S.cls), byPrice = park && $('#spSort').value === 'price';
+  const park = SP.kind === 'park', stay = +$('#spStay').value, big = isBig(S.cls), fuel = SP.kind === 'fuel', byPrice = (park || fuel) && $('#spSort').value === 'price';
   const small = (s) => ((big && s.moto === 'small') || /月極/.test(s.name) ? 1 : 0);
   const L1 = SP.list.slice();
-  L1.forEach((s) => { s.p = park ? priceOf(s.id, s.t) : null; s.yen = park ? estimateYen(s.p, stay) : null; });
-  L1.sort((a, b) => small(a) - small(b) || (byPrice ? (a.yen == null) - (b.yen == null) || (a.yen || 0) - (b.yen || 0) : 0) || a.km - b.km);
+  L1.forEach((s) => { s.p = park ? priceOf(s.id, s.t) : null; s.yen = park ? estimateYen(s.p, stay) : null; s.fp = fuel ? fuelPrice(s.id) : null; if (s.fp) s.yen = fuelCost(s, s.fp.y); });
+  const old = (s) => (s.fp && s.fp.days > FRESH ? 1 : 0), hit = (s) => (SP.find && SP.find.includes(s.id) ? 0 : 1);
+  const best = fuel ? L1.filter((s) => s.fp && !old(s)).sort((a, b) => a.yen - b.yen) : [];
+  L1.sort((a, b) => small(a) - small(b) || hit(a) - hit(b) || (byPrice ? (a.yen == null) - (b.yen == null) || old(a) - old(b) || (a.yen || 0) - (b.yen || 0) : 0) || a.km - b.km);
   const shown = L1.slice(0, 80);
   SP.layer.clearLayers();
   shown.forEach((s) => {
-    const lab = park ? yenShort(s, stay) : SP.kind === 'fuel' ? 'GS' : SP.kind === 'rest' ? '休' : 'コ';
-    const cl = 'price' + (park && s.yen === 0 ? ' free' : park && s.yen == null ? ' unk' : '') + (SP.sel === s.id ? ' sel' : '');
+    const lab = park ? yenShort(s, stay) : fuel ? (s.fp ? s.fp.y + '円' : 'GS') : SP.kind === 'rest' ? '休' : 'コ';
+    const cl = 'price' + (park && s.yen === 0 ? ' free' : park && s.yen == null ? ' unk' : fuel && s.fp && old(s) ? ' unk' : '') + (SP.sel === s.id ? ' sel' : '');
     s.mk = L.marker([s.lat, s.lon], { icon: L.divIcon({ className: cl, html: '<span>' + esc(lab) + '</span>', iconSize: [64, 28], iconAnchor: [32, 14] }), zIndexOffset: SP.sel === s.id ? 2500 : 500, keyboard: false })
       .on('click', () => pickSpot(s.id, true)).addTo(SP.layer);
   });
-  let h = SP.err ? '<p class="note err">' + esc(SP.err) + '</p>' : '';
-  if (SP.kind === 'fuel') h += '<p class="note">満タンから約' + Math.round(BIKE.since) + 'km。走れる距離は残り約<b>' + Math.round(rangeLeft()) + 'km</b>です。<br>給油したら、設定の「満タンにした」を押してください。</p>';
+  let h = SP.err ? '<p class="note err">' + esc(SP.err) + ' <button type="button" id="spRetry">もう一度</button></p>' : '';
+  if (fuel) {
+    const q = $('#fuelFind input'); if (q) SP.findQ = q.value;
+    h += '<div class="cheap" id="cheap">' + cheapHtml() + '</div><p class="note">走れる距離は残り約<b>' + Math.round(rangeLeft()) + 'km</b>（満タンから約' + Math.round(BIKE.since) + 'km）。'
+      + (best.length ? '金額は約' + fillL().toFixed(1) + 'L入れたときの、寄り道のガソリン代込みの目安です。' : '看板やサイトで見た価格を「価格を入力」に入れると、安い順に並びます。') + '</p>';
+  }
   if (park) {
     const nm = S.to && !/^(地図で|指定した|現在地)/.test(S.to.label) ? S.to.label + ' ' : '', la = SP.origin[0].toFixed(6), lo = SP.origin[1].toFixed(6);
     h += '<div class="linkrow"><a class="gbtn" target="_blank" rel="noopener" href="https://www.jmpsa.or.jp/society/parking/location.php?lng=' + lo + '&amp;lat=' + la + '">料金・排気量を見る<br>（全国バイク駐車場案内）</a>'
@@ -2886,18 +3024,25 @@ function drawSpots(fit) {
       if (t.capacity || t['capacity:motorcycle']) tags.push(['', (t['capacity:motorcycle'] || t.capacity) + '台']);
       if (t.maxstay) info.push('最長 ' + t.maxstay);
     }
+    if (fuel) {
+      if (SP.find && SP.find.includes(s.id)) tags.push(['ok', '検索した店']);
+      if (best.length > 1 && best[0] === s) tags.push(['ok', '記録の中で最安']);
+      if (s.fp) tags.push([old(s) ? 'ng' : '', (s.fp.days ? s.fp.days + '日前' : '今日') + 'の記録' + (old(s) ? '（古い）' : '')]);
+      if (s.km * (SP.line ? 1 : 1.3) > rangeLeft()) tags.push(['ng', '燃料が届かない可能性']);
+    }
     if (t.self_service === 'yes') tags.push(['', 'セルフ']);
     if (t.opening_hours) info.push(t.opening_hours === '24/7' ? '24時間' : t.opening_hours);
     const cls = s.yen === 0 ? ' free' : s.yen == null ? ' unk' : '';
     return '<div class="spot' + (SP.sel === s.id ? ' sel' : '') + '" data-id="' + esc(s.id) + '"><div class="top"><div><div class="nm">' + esc(s.name) + '</div>'
       + '<div class="sm">' + (SP.line ? 'この先 ' : '直線 ') + esc(fmtKm(Math.max(0.01, s.km))) + (info.length ? '・' + esc(info.join('・')) : '') + '</div></div>'
-      + (park ? '<div class="yen' + cls + '">' + (s.yen == null ? '料金不明' : s.yen === 0 ? '無料' : s.yen.toLocaleString() + '<small>円</small>') + '</div>' : '') + '</div>'
+      + (park ? '<div class="yen' + cls + '">' + (s.yen == null ? '料金不明' : s.yen === 0 ? '無料' : s.yen.toLocaleString() + '<small>円</small>') + '</div>' : s.fp ? '<div class="yen' + (old(s) ? ' unk' : '') + '">' + s.fp.y + '<small>円/L</small></div>' : '') + '</div>'
+      + (s.fp ? '<div class="sm">約' + (Math.round(s.yen / 10) * 10).toLocaleString() + '円（寄り道込み）</div>' : '')
       + (park ? '<div class="sm">' + esc(priceText(s.p)) + (s.p.mine ? '（自分で入力）' : '') + '</div>' : '')
       + '<div>' + tags.map((x) => '<span class="tag ' + x[0] + '">' + esc(x[1]) + '</span>').join('') + '</div>'
       + '<div class="act">' + (NAV.on ? (NAV.arrived ? '' : '<button type="button" class="go" data-a="via">ここへ寄る</button>') + '<button type="button" data-a="to">目的地にする</button>'
         : '<button type="button" class="go" data-a="to">ここへ行く</button>' + (S.to ? '<button type="button" data-a="via">経由する</button>' : ''))
-      + (park ? '<button type="button" data-a="edit">料金を入力</button>' : '') + (s.my ? '<button type="button" data-a="del">削除</button>' : '') + '</div>'
-      + (SP.edit === s.id ? priceForm(s) : '') + '</div>';
+      + (park || fuel ? '<button type="button" data-a="edit">' + (park ? '料金' : '価格') + 'を入力</button>' : '') + (s.my ? '<button type="button" data-a="del">削除</button>' : '') + '</div>'
+      + (SP.edit === s.id ? (fuel ? fuelForm(s) : priceForm(s)) : '') + '</div>';
   }).join('');
   $('#spotList').innerHTML = h;
   if (fit && shown.length && !(NAV.on && NAV.follow)) {
@@ -2959,6 +3104,8 @@ function bootNav() {
   $('#nUp').addEventListener('click', () => { NAV.headUp = !NAV.headUp; store.set('headUp', NAV.headUp); navButtons(); backToMe(); });
   $('#nBack').addEventListener('click', backToMe);
   $('#nSpot').addEventListener('click', () => openSpots(NAV.arrived ? 'park' : SP.kind));
+  $('#nFuel').addEventListener('click', () => openSpots('fuel'));
+  $('#spotList').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.querySelector('input').value.trim(); if (q) findFuel(q); });
   $('#quick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openSpots(b.dataset.k); });
   $('#spTabs').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -2970,6 +3117,7 @@ function bootNav() {
   $('#spArea').addEventListener('change', loadSpots); $('#spMoto').addEventListener('change', loadSpots);
   $('#spStay').addEventListener('change', () => drawSpots(false)); $('#spSort').addEventListener('change', () => drawSpots(false));
   $('#spotList').addEventListener('click', (e) => {
+    if (e.target.id === 'spRetry') { loadSpots(); return; }
     const card = e.target.closest('.spot'); if (!card) return;
     const s = SP.list.find((x) => x.id === card.dataset.id), b = e.target.closest('button[data-a]');
     if (!s) return;
@@ -2980,6 +3128,8 @@ function bootNav() {
       if (a === 'via') addVia(p); else if (NAV.on) navTo(p); else { setPoint('to', p); if (!S.mode) runSearch('single'); }
     } else if (a === 'edit') { SP.edit = SP.edit === s.id ? null : s.id; drawSpots(false); }
     else if (a === 'save') savePrice(s.id, card.querySelector('.pform'));
+    else if (a === 'fsave') saveFuel(s, card.querySelector('.pform'));
+    else if (a === 'fclear') clearFuel(s);
     else if (a === 'clear') { delete myPrice[s.id]; store.set('prices', myPrice); SP.edit = null; drawSpots(false); }
     else if (a === 'del') {
       mySpots.splice(mySpots.findIndex((x) => x.id === s.id), 1); store.set('myspots', mySpots);
@@ -2990,7 +3140,7 @@ function bootNav() {
 
   const range = () => { $('#cRange').textContent = '満タンで約' + Math.round(BIKE.kmpl * BIKE.tank) + 'km。前回の満タンから約' + Math.round(BIKE.since) + 'km走行、残り約' + Math.round(rangeLeft()) + 'km。'; };
   $('#cfgBtn').addEventListener('click', () => {
-    $('#cKmpl').value = BIKE.kmpl; $('#cTank').value = BIKE.tank; $('#cGas').value = BIKE.gas; $('#cRate').value = String(VOICE.rate); $('#cNight').value = store.get('night', 'auto');
+    $('#cKmpl').value = BIKE.kmpl; $('#cTank').value = BIKE.tank; $('#cGas').value = BIKE.gas; $('#cOct').value = String(BIKE.oct); $('#cRate').value = String(VOICE.rate); $('#cNight').value = store.get('night', 'auto');
     range(); renderBlocks(); $('#cfg').classList.add('open');
   });
   $('#nBlock').addEventListener('click', blockAhead);
@@ -3002,7 +3152,8 @@ function bootNav() {
     const v = +e.target.value;
     if (v >= x[2] && v <= x[3]) { BIKE[x[1]] = v; saveBike(); range(); if (current()) renderSummary(current()); } else e.target.value = BIKE[x[1]];
   }));
-  $('#cFull').addEventListener('click', () => { BIKE.since = 0; saveBike(); range(); if (current()) renderSummary(current()); toast('満タンから数え直します。', true); });
+  $('#cFull').addEventListener('click', () => { filledUp(); range(); if (current()) renderSummary(current()); toast('満タンから数え直します。', true); });
+  $('#cOct').addEventListener('change', (e) => { BIKE.oct = +e.target.value; saveBike(); });
   $('#cRate').addEventListener('change', (e) => { VOICE.rate = +e.target.value; store.set('rate', VOICE.rate); });
   $('#cTest').addEventListener('click', () => { const on = VOICE.on; VOICE.on = true; say('およそ300メートル先、左方向です。', 2); VOICE.on = on; checkVoice(); });
   $('#cNight').addEventListener('change', (e) => { store.set('night', e.target.value); applyNight(); });
@@ -3358,7 +3509,7 @@ const rsAtBoot = (() => { const r = store.get('resume', null); return r && r.to 
 applyClassUI();
 bootNav();
 bootPlus();
-window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, PL, WX, wxText, wxAt, routeTiles, lineDist, OW, owNear, owCheck, owActive, fixWrong, traceCand, blockAhead, routeBody, narrowKm, wrongKm, get BLOCKS() { return BLOCKS; }, navWx, current, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
+window.nirinApp = { map, S, NAV, onFix, parseCharge, estimateYen, curvyKm, spoken: VOICE.log, PL, WX, wxText, wxAt, routeTiles, lineDist, SP, BIKE, fuelPx, cheapURL, fuelCost, findFuel, OW, owNear, owCheck, owActive, fixWrong, traceCand, blockAhead, routeBody, narrowKm, wrongKm, get BLOCKS() { return BLOCKS; }, navWx, current, buildWarnings, decodePolyline, selectClass, setPoint, runSearch };
 })();
 </script>
 </body>
